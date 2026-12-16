@@ -56,7 +56,7 @@ def test_uses_model_output_and_adds_tier_metadata():
     assert call["model"] == "test-model"
     assert call["output_format"] is QuestDraft
     assert "forest" in call["messages"][0]["content"]
-    assert "Include exactly 1 complication" in call["messages"][0]["content"]
+    assert "Complications: exactly 1" in call["messages"][0]["content"]
 
 
 def test_prompt_asks_to_avoid_recent_titles():
