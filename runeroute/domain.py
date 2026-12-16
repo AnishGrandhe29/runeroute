@@ -47,7 +47,7 @@ class DifficultyTier:
 
 
 DIFFICULTY_TIERS: dict[int, DifficultyTier] = {
-    1: DifficultyTier(1, "Novice", "1-3", "a lone, half-starved", "Only a handful of locals are at risk.", 0, "a pouch of silver and a local's gratitude", "a single session"),
+    1: DifficultyTier(1, "Novice", "1-3", "a lone, weakened", "Only a handful of locals are at risk.", 0, "a pouch of silver and a local's gratitude", "a single session"),
     2: DifficultyTier(2, "Adept", "4-6", "a cunning", "A whole village will suffer if the party fails.", 1, "fifty gold crowns and a minor enchanted trinket", "1-2 sessions"),
     3: DifficultyTier(3, "Veteran", "7-10", "a battle-hardened", "The fate of a region hangs in the balance.", 2, "a rare enchanted weapon and a noble's favour", "2-3 sessions"),
     4: DifficultyTier(4, "Heroic", "11-15", "a dreaded, well-guarded", "A kingdom's survival depends on the outcome.", 3, "a hoard of gold, a title of nobility and an artefact of power", "3-5 sessions"),
