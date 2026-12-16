@@ -11,7 +11,7 @@ from dotenv import find_dotenv, load_dotenv
 from fastapi import FastAPI
 
 from runeroute.api import create_app
-from runeroute.config import GENERATOR_CLAUDE, GENERATOR_GEMINI, Settings
+from runeroute.config import GENERATOR_CLAUDE, GENERATOR_GEMINI, GENERATOR_OPENAI, Settings
 from runeroute.generators import QuestGenerator, TemplateQuestGenerator
 from runeroute.store import QuestStore
 
@@ -35,6 +35,11 @@ def build_generator(settings: Settings) -> QuestGenerator:
 
             logger.info("Using Gemini quest generator (model=%s) with template fallback", settings.gemini_model)
             return GeminiQuestGenerator(model=settings.gemini_model, fallback=template)
+        if settings.generator == GENERATOR_OPENAI:
+            from runeroute.generators.openai_gen import OpenAIQuestGenerator
+
+            logger.info("Using OpenAI quest generator (model=%s) with template fallback", settings.openai_model)
+            return OpenAIQuestGenerator(model=settings.openai_model, fallback=template)
     except ImportError as e:
         logger.warning("RUNEROUTE_GENERATOR=%s but its SDK is not installed (%s); using template generator", settings.generator, e.name)
     return template

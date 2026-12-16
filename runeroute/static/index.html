@@ -93,7 +93,7 @@
     if (cls) node.className = cls;
     return node;
   };
-  const SOURCE_LABELS = { template: "Procedural", claude: "Written by Claude", gemini: "Written by Gemini" };
+  const SOURCE_LABELS = { template: "Procedural", claude: "Written by Claude", gemini: "Written by Gemini", openai: "Written by OpenAI" };
   const FALLBACK_OPTIONS = {
     themes: ["forest", "haunted", "desert", "coastal", "frozen"],
     difficulties: [1, 2, 3, 4, 5].map((level) => ({ level, label: "Tier " + level })),
