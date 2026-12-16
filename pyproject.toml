@@ -1,0 +1,9 @@
+[project]
+name = "runeroute"
+version = "0.1.0"
+description = "AI-powered story quest builder for narrative designers"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

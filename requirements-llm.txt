@@ -1,0 +1,2 @@
+# Optional: only needed when RUNEROUTE_GENERATOR=llm
+anthropic>=0.60
