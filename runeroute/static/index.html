@@ -93,6 +93,7 @@
     if (cls) node.className = cls;
     return node;
   };
+  const SOURCE_LABELS = { template: "Procedural", claude: "Written by Claude", gemini: "Written by Gemini" };
   const FALLBACK_OPTIONS = {
     themes: ["forest", "haunted", "desert", "coastal", "frozen"],
     difficulties: [1, 2, 3, 4, 5].map((level) => ({ level, label: "Tier " + level })),
@@ -135,7 +136,7 @@
     const meta = el("div", undefined, "meta");
     [quest.theme, `Tier ${quest.difficulty} · ${quest.difficulty_label}`,
      `Party level ${quest.recommended_party_level}`, quest.estimated_duration,
-     quest.source === "llm" ? "Written by Claude" : "Procedural"]
+     SOURCE_LABELS[quest.source] || "Procedural"]
       .forEach((t) => meta.append(el("span", t, "chip")));
     const objectives = el("ol");
     quest.objectives.forEach((o) => objectives.append(el("li", o)));

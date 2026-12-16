@@ -7,10 +7,11 @@ from __future__ import annotations
 
 import logging
 
+from dotenv import find_dotenv, load_dotenv
 from fastapi import FastAPI
 
 from runeroute.api import create_app
-from runeroute.config import GENERATOR_LLM, Settings
+from runeroute.config import GENERATOR_CLAUDE, GENERATOR_GEMINI, Settings
 from runeroute.generators import QuestGenerator, TemplateQuestGenerator
 from runeroute.store import QuestStore
 
@@ -20,21 +21,31 @@ logger = logging.getLogger("runeroute")
 
 def build_generator(settings: Settings) -> QuestGenerator:
     template = TemplateQuestGenerator()
-    if settings.generator != GENERATOR_LLM:
-        return template
 
-    # Imported lazily so the `anthropic` package stays an optional dependency.
+    # Provider modules are imported lazily so their SDKs stay optional
+    # dependencies: a missing SDK degrades to the template generator.
     try:
-        from runeroute.generators.llm import LLMQuestGenerator
-    except ImportError:
-        logger.warning("RUNEROUTE_GENERATOR=llm but 'anthropic' is not installed; using template generator")
-        return template
-    logger.info("Using LLM quest generator (model=%s) with template fallback", settings.llm_model)
-    return LLMQuestGenerator(model=settings.llm_model, fallback=template)
+        if settings.generator == GENERATOR_CLAUDE:
+            from runeroute.generators.claude import ClaudeQuestGenerator
+
+            logger.info("Using Claude quest generator (model=%s) with template fallback", settings.claude_model)
+            return ClaudeQuestGenerator(model=settings.claude_model, fallback=template)
+        if settings.generator == GENERATOR_GEMINI:
+            from runeroute.generators.gemini import GeminiQuestGenerator
+
+            logger.info("Using Gemini quest generator (model=%s) with template fallback", settings.gemini_model)
+            return GeminiQuestGenerator(model=settings.gemini_model, fallback=template)
+    except ImportError as e:
+        logger.warning("RUNEROUTE_GENERATOR=%s but its SDK is not installed (%s); using template generator", settings.generator, e.name)
+    return template
 
 
 def build_app(settings: Settings | None = None) -> FastAPI:
-    settings = settings or Settings.from_env()
+    if settings is None:
+        # Pick up a git-ignored .env from the folder the app is run in. Real environment
+        # variables still take precedence (override=False is the default).
+        load_dotenv(find_dotenv(usecwd=True))
+        settings = Settings.from_env()
     return create_app(generator=build_generator(settings), store=QuestStore(settings.history_capacity))
 
 

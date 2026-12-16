@@ -4,12 +4,12 @@ RuneRoute generates fresh, ready-to-run story quests from a **theme** and a **ch
 It's built for narrative designers and game masters who need many varied quests without writing each one by hand.
 
 - **REST API** (FastAPI): generate a quest, list the last 5, discover the valid options
-- **Two generators** behind one interface:
+- **Pluggable generators** behind one interface:
   - `template` (default): a procedural engine. It's offline, free, instant and guarantees unique quests
-  - `llm` (optional): Claude writes the quest through structured outputs and falls back to `template` on any failure
+  - `gemini` / `claude` (optional): an LLM writes the quest through structured outputs and falls back to `template` on any failure
 - **Strict, friendly validation** with one consistent error format
 - **Web UI** at `/` and interactive API docs at `/docs`
-- **159 automated tests, 99% line coverage**
+- **179 automated tests, 99% line coverage**
 
 ---
 
@@ -153,26 +153,32 @@ An empty request such as `{"theme": "", "difficulty": ""}` returns `400` with `"
 
 ## Configuration
 
-All settings come from environment variables and are optional. See `.env.example`.
+All settings are optional. Put them in a `.env` file in the project folder (copy `.env.example`; `.env` is git-ignored), or set them as environment variables. Real environment variables take precedence over `.env`.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `RUNEROUTE_GENERATOR` | `template` | `template` or `llm` |
-| `RUNEROUTE_LLM_MODEL` | `claude-opus-5-5` | Claude model used in `llm` mode |
+| `RUNEROUTE_GENERATOR` | `template` | `template`, `claude` or `gemini` (`llm` still works as an alias for `claude`) |
+| `GEMINI_API_KEY` | none | Needed for `gemini`. Read directly by Google's SDK |
+| `RUNEROUTE_GEMINI_MODEL` | `gemini-flash-latest` | Gemini model; the default alias always points at Google's current Flash model |
+| `ANTHROPIC_API_KEY` | none | Needed for `claude`. Read directly by the Anthropic SDK |
+| `RUNEROUTE_CLAUDE_MODEL` | `claude-opus-5-5` | Claude model (`RUNEROUTE_LLM_MODEL` is still accepted) |
 | `RUNEROUTE_HISTORY_CAPACITY` | `100` | Quests kept in memory (min 5) |
-| `ANTHROPIC_API_KEY` | none | Needed only for `llm` mode. The Anthropic SDK reads it directly |
 
 Invalid values (for example `RUNEROUTE_GENERATOR=gpt`) log a warning and fall back to the default instead of crashing at startup.
 
-### LLM mode (Claude)
+### AI mode (Gemini or Claude)
 
-```bash
-export ANTHROPIC_API_KEY=sk-ant-...       # PowerShell: $env:ANTHROPIC_API_KEY="sk-ant-..."
-export RUNEROUTE_GENERATOR=llm            # PowerShell: $env:RUNEROUTE_GENERATOR="llm"
-uvicorn runeroute.main:app
-```
+1. Get a key: Gemini from [Google AI Studio](https://aistudio.google.com) (has a rate-limited free tier at the time of writing), or Claude from the [Anthropic Console](https://console.anthropic.com) (prepaid credits).
+2. Create `.env` in the project folder:
 
-`GET /health` reports `"generator": "llm"`, and each quest's `source` field shows whether Claude (`llm`) or the fallback (`template`) wrote it.
+   ```ini
+   RUNEROUTE_GENERATOR=gemini
+   GEMINI_API_KEY=your-key-here
+   ```
+
+3. Run `uvicorn runeroute.main:app` as usual.
+
+`GET /health` reports the active generator, and each quest's `source` field (and the tag in the web UI) shows who wrote it: `gemini`, `claude`, or `template` if the AI call failed and the fallback was used. The server log explains any fallback, for example a missing key or exhausted quota.
 
 ---
 
@@ -186,8 +192,10 @@ uvicorn runeroute.main:app
                  │        │            │                                            │
                  │        ├──► QuestGenerator (Protocol, generators/base.py)        │
                  │        │      ├── TemplateQuestGenerator  ◄── content.py         │
-                 │        │      └── LLMQuestGenerator ──► Claude API               │
-                 │        │              └─ on any failure ─► TemplateQuestGenerator│
+                 │        │      └── BaseLLMQuestGenerator (llm_base.py)            │
+                 │        │            ├── ClaudeQuestGenerator ──► Claude API      │
+                 │        │            ├── GeminiQuestGenerator ──► Gemini API      │
+                 │        │            └─ on any failure ─► TemplateQuestGenerator  │
                  │        └──► QuestStore (bounded deque, thread-safe)              │
                  │                                                                  │
                  └── errors.py: one {error:{code,message,fields}} shape for all     │
@@ -201,7 +209,8 @@ uvicorn runeroute.main:app
 | `validation.py` | Framework-free validators that raise `QuestValidationError(field, message)` |
 | `generators/template.py` | Procedural generation with a uniqueness guarantee |
 | `generators/content.py` | Hand-written story fragments for each theme |
-| `generators/llm.py` | Claude generation through structured outputs, with fallback |
+| `generators/llm_base.py` | Everything the LLM providers share: prompt, validation, required phrasing, recent-title tracking, fallback |
+| `generators/claude.py` / `gemini.py` | One method each: send the prompt to that provider and return a schema-checked draft |
 | `store.py` | In-memory history; `recent(limit)` returns newest first |
 | `schemas.py` / `errors.py` | HTTP shapes and error translation |
 | `api.py` | `create_app(generator, store)`: an app factory with injected dependencies |
@@ -221,7 +230,8 @@ Each theme has 6 options per pool and 7 complications. That gives 6⁴ × 36 tit
 
 ## Design decisions & trade-offs
 
-- **Where the AI is.** With `RUNEROUTE_GENERATOR=llm`, Claude writes each quest from a structured prompt: setting, tier, threat, stakes, number of complications, reward scale, and the recent titles to avoid. The required phrases ("level N challenges" and, from tier 3, "defeat the dragon") are requested in the prompt and appended in code if the model leaves them out, so both generators meet the same contract.
+- **Where the AI is.** With `RUNEROUTE_GENERATOR=gemini` or `claude`, the model writes each quest from a structured prompt: setting, tier, threat, stakes, number of complications, reward scale, and the recent titles to avoid. The required phrases ("level N challenges" and, from tier 3, "defeat the dragon") are requested in the prompt and appended in code if the model leaves them out, so every generator meets the same contract.
+- **Provider-agnostic LLM layer.** `BaseLLMQuestGenerator` holds everything the providers share. Claude and Gemini each implement one method, `_request_draft(prompt)`, plus a list of which SDK errors count as "fall back". Adding another provider means one small class; switching provider is a config change.
 - **Procedural default, LLM optional.** The brief asks for unique quests, quickly. Templates are instant, free, deterministic in tests and can't fail. An LLM writes richer prose but adds cost, latency and new ways to fail. Both are available behind the same `QuestGenerator` protocol, chosen by configuration, and the LLM generator wraps the template one as a fallback. That way the endpoint stays up even if the AI provider is down or the key is missing.
 - **Uniqueness is guaranteed, not just likely.** The template generator remembers the fingerprints it has issued and re-rolls on collision. The LLM generator feeds recent titles back into the prompt. Every quest also gets a UUID.
 - **Validation in one place.** The rules live in plain functions used by both the API and the generators. A direct library call is protected the same way as an HTTP call.
@@ -231,16 +241,16 @@ Each theme has 6 options per pool and 7 complications. That gives 6⁴ × 36 tit
 - **`bool` is rejected as a difficulty.** In Python `True == 1`, so a naive `int` check would accept `{"difficulty": true}`.
 - **Bounded history.** The brief asks for a simple list. A `deque(maxlen=N)` behaves like one but can't grow without limit on a long-running server. It's guarded by a lock because FastAPI runs sync endpoints in a thread pool. The trade-off is that history is lost on restart, which is acceptable for this scope. A database store only has to implement `add` and `recent`.
 - **Sync endpoints.** The LLM call is blocking I/O. A sync `def` handler runs in FastAPI's worker threads, so it doesn't block the event loop, and the code stays simpler than full async.
-- **Structured outputs for the LLM.** `messages.parse` with a Pydantic schema means no regex parsing of free text. Refusals, truncation and blank fields are still checked and lead to the fallback. Effort is set to `low` because this is a short creative task, which keeps latency and cost down.
-- **Secrets.** The API key is read by the Anthropic SDK from the environment. It never passes through app code, logs or responses. `.env` is git-ignored and only `.env.example` is committed.
+- **Structured outputs for the LLM.** Both providers are given the same Pydantic schema (`QuestDraft`): Claude through `messages.parse`, Gemini through JSON mode with `response_schema`. That means no regex parsing of free text. Refusals, safety blocks, truncation, invalid JSON and blank fields are still checked and lead to the fallback.
+- **Secrets.** API keys are read by each provider's SDK from the environment, or from `.env`, which is loaded into the environment at startup. They never pass through app code, logs or responses. `.env` is git-ignored and only `.env.example`, with empty values, is committed.
 - **No leaked internals.** A catch-all handler turns unexpected exceptions into a generic `500` and logs the stack trace on the server. Unknown theme values are truncated before they're echoed back.
 - **UI safety.** The page renders server data only through `textContent`, never `innerHTML`. The UI also doesn't duplicate validation: it sends what the user picked and shows the API's messages, so there's a single source of truth.
 
 ### Out of scope / future work
 
 - Persistent storage (SQLite or Postgres) and per-user history
-- Authentication and rate limiting, which matter most before exposing `llm` mode publicly because it costs money per request
-- Async Anthropic client and streaming quest text into the UI
+- Authentication and rate limiting, which matter most before exposing an AI mode publicly because each request uses paid or rate-limited quota
+- Async provider clients and streaming quest text into the UI
 - Seeding a quest by ID so the exact same quest can be regenerated
 
 ---
@@ -253,8 +263,11 @@ Each theme has 6 options per pool and 7 complications. That gives 6⁴ × 36 tit
 | `tests/test_template_generator.py` | All 25 theme × tier combinations, difficulty scaling, "level N challenges" and dragon-climax phrasing (including the brief's forest/3 check), 300-quest uniqueness, determinism, exhausted-retry safety |
 | `tests/test_store.py` | Last-5 ordering, limits, eviction, concurrent writes |
 | `tests/test_api.py` | Each of the brief's acceptance checks verbatim, endpoints and status codes, every edge case in the error table, the 500 handler not leaking internals |
-| `tests/test_llm_generator.py` | Prompt contents, fallback on connection/429/5xx/credential errors, refusal, truncation, empty output (uses a fake client, so no network or key) |
-| `tests/test_main.py` | Settings parsing and generator wiring |
+| `tests/test_claude_generator.py` | Prompt contents and required phrasing; fallback on connection/429/5xx/credential errors, refusal, truncation, empty output |
+| `tests/test_gemini_generator.py` | JSON-schema request, raw-JSON parsing; fallback on 429/503/network errors, blocked prompts, safety stops, truncation, bad JSON, missing key |
+| `tests/test_main.py` / `test_dotenv.py` | Settings parsing, generator wiring, `.env` loading and precedence |
+
+The provider tests use fake clients, so no network, key or cost is needed.
 
 CI runs the suite on every push (`.github/workflows/tests.yml`).
 
@@ -292,7 +305,7 @@ AI accelerated the development process, but the final technical decisions, valid
 ```
 runeroute/
   api.py  config.py  domain.py  errors.py  main.py  schemas.py  store.py  validation.py
-  generators/  base.py  content.py  template.py  llm.py
+  generators/  base.py  content.py  template.py  llm_base.py  claude.py  gemini.py
   static/index.html
 tests/
 requirements.txt  requirements-llm.txt  requirements-dev.txt  .env.example

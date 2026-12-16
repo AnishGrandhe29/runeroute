@@ -1,2 +1,3 @@
-# Optional: only needed when RUNEROUTE_GENERATOR=llm
+# Optional: only needed for RUNEROUTE_GENERATOR=claude or gemini
 anthropic>=0.60
+google-genai>=1.0
