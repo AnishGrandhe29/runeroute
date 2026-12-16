@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 
+from dotenv import find_dotenv, load_dotenv
 from fastapi import FastAPI
 
 from runeroute.api import create_app
@@ -40,7 +41,11 @@ def build_generator(settings: Settings) -> QuestGenerator:
 
 
 def build_app(settings: Settings | None = None) -> FastAPI:
-    settings = settings or Settings.from_env()
+    if settings is None:
+        # Pick up a git-ignored .env from the folder the app is run in. Real environment
+        # variables still take precedence (override=False is the default).
+        load_dotenv(find_dotenv(usecwd=True))
+        settings = Settings.from_env()
     return create_app(generator=build_generator(settings), store=QuestStore(settings.history_capacity))
 
 
