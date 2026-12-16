@@ -4,88 +4,218 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RuneRoute Quest Builder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #f6f3ee; --surface: #ffffff; --text: #1f1b16; --muted: #6b6359;
-      --border: #e2dbd0; --accent: #7a4fd6; --accent-text: #ffffff;
-      --error-bg: #fdecec; --error-text: #9b1c1c; --chip: #efe9ff;
+      --night: #0f0c1d; --night-2: #1a1530; --ink: #2b1d0e; --ink-soft: #5c4630;
+      --gold: #e2b65c; --gold-bright: #f6d48b; --text: #ece6f6; --muted: #a79fbd;
+      --line: rgba(226, 182, 92, .25); --card: rgba(255, 255, 255, .04);
+      --parchment: #f3e6c4; --parchment-2: #e6d2a2; --seal: #8e1f2a;
+      --danger-bg: #3b1620; --danger: #ffb3bd;
+      --accent: var(--gold);
+      --display: "Cinzel", Georgia, serif;
+      --body: "Crimson Pro", Georgia, serif;
     }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #15131a; --surface: #1f1c26; --text: #ece8f2; --muted: #a39cb0;
-        --border: #34303f; --accent: #a585f5; --accent-text: #15131a;
-        --error-bg: #3a1d22; --error-text: #ffb4b4; --chip: #2d2640;
-      }
-    }
+    /* Per-theme accent, set on <body data-theme="..."> when a theme is picked. */
+    body[data-theme="forest"]  { --accent: #6fcf8e; }
+    body[data-theme="haunted"] { --accent: #b48cff; }
+    body[data-theme="desert"]  { --accent: #f0a04b; }
+    body[data-theme="coastal"] { --accent: #4fc3e8; }
+    body[data-theme="frozen"]  { --accent: #a9e4ff; }
+
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text);
-           font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
-    main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
-    h1 { margin: 0 0 4px; font-size: 1.8rem; }
-    .lede { margin: 0 0 24px; color: var(--muted); }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
-    label, legend { font-weight: 600; display: block; margin-bottom: 6px; }
-    select { width: 100%; padding: 10px; font: inherit; border-radius: 8px; border: 1px solid var(--border);
-             background: var(--surface); color: var(--text); }
-    fieldset { border: 0; padding: 0; margin: 16px 0 0; }
-    .tiers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-    .tiers input { position: absolute; opacity: 0; pointer-events: none; }
-    .tiers label { margin: 0; text-align: center; padding: 8px 4px; border: 1px solid var(--border); border-radius: 8px;
-                   cursor: pointer; font-weight: 500; font-size: .85rem; }
-    .tiers label b { display: block; font-size: 1.1rem; }
-    .tiers input:checked + label { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-    .tiers input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
-    button { margin-top: 18px; width: 100%; padding: 12px; font: inherit; font-weight: 600; border: 0; border-radius: 8px;
-             background: var(--accent); color: var(--accent-text); cursor: pointer; }
-    button:disabled { opacity: .6; cursor: progress; }
-    .error { background: var(--error-bg); color: var(--error-text); border-radius: 8px; padding: 10px 12px; margin-top: 14px; }
-    .error ul { margin: 4px 0 0; padding-left: 20px; }
-    .quest h2 { margin: 0 0 6px; }
-    .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-    .chip { background: var(--chip); border-radius: 999px; padding: 2px 10px; font-size: .8rem; }
-    .quest h3 { font-size: 1rem; margin: 16px 0 4px; }
-    .quest ol { margin: 0; padding-left: 22px; }
-    .recent h2 { font-size: 1.1rem; margin: 0 0 8px; }
-    .recent ul { list-style: none; margin: 0; padding: 0; }
-    .recent li { padding: 8px 0; border-top: 1px solid var(--border); cursor: pointer; }
-    .recent li:first-child { border-top: 0; }
-    .recent small { color: var(--muted); }
-    .empty { color: var(--muted); margin: 0; }
+    html { color-scheme: dark; }
+    body {
+      margin: 0; min-height: 100vh; color: var(--text); font: 19px/1.55 var(--body);
+      background:
+        radial-gradient(ellipse at 20% -10%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 55%),
+        radial-gradient(ellipse at 90% 10%, rgba(120, 80, 200, .25), transparent 50%),
+        linear-gradient(180deg, var(--night-2), var(--night) 60%);
+      background-attachment: fixed;
+      transition: background .6s ease;
+    }
+    /* Starfield: two layers of tiny radial dots. */
+    body::before {
+      content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .55;
+      background-image:
+        radial-gradient(1px 1px at 10% 20%, #fff, transparent), radial-gradient(1px 1px at 30% 70%, #fff, transparent),
+        radial-gradient(1.5px 1.5px at 55% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 80%, #fff, transparent),
+        radial-gradient(1px 1px at 85% 40%, #fff, transparent), radial-gradient(1.5px 1.5px at 45% 90%, #fff, transparent),
+        radial-gradient(1px 1px at 15% 55%, #fff, transparent), radial-gradient(1px 1px at 92% 75%, #fff, transparent);
+      background-size: 600px 600px;
+      animation: twinkle 6s ease-in-out infinite alternate;
+    }
+    @keyframes twinkle { from { opacity: .35; } to { opacity: .7; } }
+
+    main { position: relative; max-width: 980px; margin: 0 auto; padding: 40px 16px 72px; }
+
+    header { text-align: center; margin-bottom: 32px; }
+    .sigil { font-size: 2.2rem; color: var(--gold); letter-spacing: .4em; text-shadow: 0 0 18px rgba(226, 182, 92, .6); }
+    h1 { font: 700 clamp(2rem, 5vw, 3.2rem)/1.1 var(--display); margin: 8px 0 8px; letter-spacing: .04em;
+         background: linear-gradient(180deg, var(--gold-bright), var(--gold) 60%, #b8862f);
+         -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .tagline { margin: 0; color: var(--muted); font-style: italic; font-size: 1.15rem; }
+
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+    @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+
+    .panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 24px;
+             backdrop-filter: blur(6px); box-shadow: 0 10px 40px rgba(0, 0, 0, .35); }
+    .step { font: 700 .8rem var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--gold); margin: 0 0 12px; }
+    .step span { color: var(--muted); font-weight: 500; letter-spacing: .1em; }
+
+    /* Theme cards */
+    .themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 10px; margin-bottom: 26px; }
+    .choice { position: absolute; opacity: 0; pointer-events: none; }
+    .theme-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 10px 14px;
+                  border-radius: 14px; border: 1px solid var(--line); cursor: pointer; text-align: center; overflow: hidden;
+                  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 18%, transparent), rgba(255,255,255,.02));
+                  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
+    .theme-card:hover { transform: translateY(-3px); border-color: var(--c); }
+    .theme-card .icon { font-size: 2.1rem; line-height: 1; filter: drop-shadow(0 4px 10px rgba(0,0,0,.4)); transition: transform .3s ease; }
+    .theme-card b { font: 700 .95rem var(--display); letter-spacing: .08em; }
+    .theme-card small { color: var(--muted); font-size: .85rem; line-height: 1.25; }
+    .choice:checked + .theme-card { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), 0 0 24px color-mix(in srgb, var(--c) 45%, transparent); }
+    .choice:checked + .theme-card .icon { transform: scale(1.15) rotate(-4deg); }
+    .choice:focus-visible + .theme-card, .choice:focus-visible + .rune { outline: 2px solid var(--gold-bright); outline-offset: 3px; }
+
+    /* Difficulty rune stones */
+    .runes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+    .rune { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 4px; cursor: pointer; border-radius: 50% 50% 14px 14px;
+            border: 1px solid var(--line); background: linear-gradient(180deg, #2a2440, #1a1530); transition: all .2s ease; }
+    .rune:hover { border-color: var(--gold); transform: translateY(-2px); }
+    .rune .glyph { font-size: 1.5rem; color: var(--muted); transition: color .2s, text-shadow .2s; }
+    .rune b { font: 700 1rem var(--display); }
+    .rune small { font-size: .78rem; color: var(--muted); }
+    .choice:checked + .rune { border-color: var(--gold); background: linear-gradient(180deg, #4a3a1c, #2a2012); }
+    .choice:checked + .rune .glyph { color: var(--gold-bright); text-shadow: 0 0 14px var(--gold); }
+    .tier-hint { min-height: 1.6em; margin: 10px 0 0; color: var(--muted); font-style: italic; text-align: center; }
+
+    .forge { position: relative; margin-top: 22px; width: 100%; padding: 16px; border: 0; border-radius: 12px; cursor: pointer;
+             font: 700 1.05rem var(--display); letter-spacing: .12em; text-transform: uppercase; color: #2a1c05;
+             background: linear-gradient(180deg, var(--gold-bright), var(--gold) 55%, #b8862f);
+             box-shadow: 0 6px 24px rgba(226, 182, 92, .35), inset 0 1px 0 rgba(255,255,255,.6); transition: transform .15s, box-shadow .15s; }
+    .forge:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(226, 182, 92, .5), inset 0 1px 0 rgba(255,255,255,.6); }
+    .forge:disabled { cursor: progress; filter: saturate(.6); transform: none; }
+    .spinner { display: inline-block; width: 1em; height: 1em; margin-right: .5em; vertical-align: -2px; border: 2px solid currentColor;
+               border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error { margin-top: 16px; padding: 12px 16px; border-radius: 12px; background: var(--danger-bg); color: var(--danger);
+             border: 1px solid rgba(255, 120, 140, .35); animation: shake .35s ease; }
+    .error strong { font-family: var(--display); letter-spacing: .05em; }
+    .error ul { margin: 6px 0 0; padding-left: 20px; }
+    @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+    /* The quest scroll */
+    .scroll { color-scheme: light; position: relative; margin-top: 28px; padding: 40px clamp(20px, 5vw, 52px) 36px; color: var(--ink); border-radius: 6px;
+              background:
+                radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.55), transparent 60%),
+                radial-gradient(circle at 10% 90%, rgba(120, 80, 30, .18), transparent 40%),
+                radial-gradient(circle at 95% 15%, rgba(120, 80, 30, .14), transparent 35%),
+                linear-gradient(180deg, var(--parchment), var(--parchment-2));
+              box-shadow: 0 20px 60px rgba(0,0,0,.55), inset 0 0 60px rgba(120, 80, 30, .25);
+              transform-origin: top; animation: unroll .7s cubic-bezier(.2, .8, .2, 1); }
+    .scroll::before, .scroll::after { content: ""; position: absolute; left: -10px; right: -10px; height: 18px; border-radius: 9px;
+              background: linear-gradient(180deg, #a77b3f, #6b4a1f 60%, #4d3414); box-shadow: 0 4px 10px rgba(0,0,0,.4); }
+    .scroll::before { top: -9px; } .scroll::after { bottom: -9px; }
+    @keyframes unroll { from { transform: scaleY(.05); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
+
+    .seal { position: absolute; top: 18px; right: 22px; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center;
+            background: radial-gradient(circle at 35% 30%, #c43a48, var(--seal) 60%, #5a0f17); color: #f7d6a0;
+            font: 700 1.5rem var(--display); box-shadow: 0 4px 10px rgba(0,0,0,.35), inset 0 -3px 6px rgba(0,0,0,.35); transform: rotate(-12deg); }
+    .seal small { position: absolute; bottom: 9px; font-size: .45rem; letter-spacing: .12em; }
+
+    .scroll h2 { margin: 0 70px 6px 0; font: 700 clamp(1.5rem, 3.5vw, 2.1rem)/1.15 var(--display); color: #3a2406; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 18px; }
+    .chip { font: 600 .78rem var(--display); letter-spacing: .06em; padding: 3px 10px; border-radius: 999px;
+            border: 1px solid rgba(92, 70, 48, .35); background: rgba(255, 255, 255, .35); color: var(--ink-soft); }
+    .chip.source { background: #3a2406; color: var(--parchment); border-color: transparent; }
+    .lore { font-size: 1.12rem; margin: 0 0 8px; }
+    .lore::first-letter { float: left; font: 700 3.4rem/.8 var(--display); margin: 6px 8px 0 0; color: var(--seal); }
+    .divider { text-align: center; color: var(--ink-soft); letter-spacing: .6em; margin: 18px 0 10px; opacity: .7; }
+    .scroll h3 { font: 700 .9rem var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--ink-soft); margin: 0 0 8px; }
+    .objectives { list-style: none; margin: 0; padding: 0; counter-reset: obj; }
+    .objectives li { margin: 0 0 6px; }
+    .objectives label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+    .objectives input { margin-top: .35em; accent-color: var(--seal); width: 1.05em; height: 1.05em; flex: none; }
+    .objectives input:checked + span { text-decoration: line-through; opacity: .55; }
+    .reward { display: flex; gap: 12px; align-items: center; margin-top: 18px; padding: 12px 16px; border-radius: 10px;
+              background: rgba(255, 255, 255, .35); border: 1px dashed rgba(92, 70, 48, .45); }
+    .reward .coin { font-size: 1.6rem; }
+    .scroll-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+    .ghost { font: 600 .85rem var(--display); letter-spacing: .06em; padding: 8px 14px; border-radius: 8px; cursor: pointer;
+             background: transparent; color: var(--ink-soft); border: 1px solid rgba(92, 70, 48, .45); }
+    .ghost:hover { background: rgba(255,255,255,.35); }
+
+    /* Chronicle (history) */
+    aside.panel { position: sticky; top: 20px; }
+    @media (max-width: 860px) { aside.panel { position: static; } }
+    aside h2 { font: 700 1.05rem var(--display); letter-spacing: .14em; color: var(--gold); margin: 0 0 4px; }
+    aside p.sub { margin: 0 0 14px; color: var(--muted); font-size: .95rem; font-style: italic; }
+    .chronicle { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+    .chronicle button { width: 100%; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; text-align: left;
+                        padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.03);
+                        color: inherit; font: inherit; cursor: pointer; transition: border-color .2s, transform .2s; animation: fadeIn .4s ease; }
+    .chronicle button:hover { border-color: var(--gold); transform: translateX(3px); }
+    .chronicle .icon { grid-row: span 2; font-size: 1.5rem; }
+    .chronicle .t { font-weight: 600; line-height: 1.2; }
+    .chronicle .m { font-size: .82rem; color: var(--muted); }
+    .pips { color: var(--gold); letter-spacing: .1em; }
+    .empty { color: var(--muted); font-style: italic; text-align: center; padding: 18px 8px; border: 1px dashed var(--line); border-radius: 12px; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } }
+
+    footer { text-align: center; margin-top: 40px; color: var(--muted); font-size: .9rem; }
+    footer a { color: var(--gold); }
     [hidden] { display: none !important; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before { animation: none !important; transition: none !important; }
+    }
   </style>
 </head>
 <body>
 <main>
-  <h1>RuneRoute Quest Builder</h1>
-  <p class="lede">Pick a setting and a challenge tier to generate a fresh, ready-to-run quest.</p>
+  <header>
+    <div class="sigil" aria-hidden="true">ᚱ ᚢ ᚾ ᛖ</div>
+    <h1>RuneRoute</h1>
+    <p class="tagline">Choose a realm, set the peril, and a fresh quest will be inscribed for your party.</p>
+  </header>
 
-  <form id="form" class="card" novalidate>
-    <label for="theme">Theme</label>
-    <select id="theme" name="theme">
-      <option value="">Choose a theme…</option>
-    </select>
+  <div class="layout">
+    <section>
+      <form id="form" class="panel" novalidate>
+        <p class="step">I · Choose a realm</p>
+        <div class="themes" id="themes" role="radiogroup" aria-label="Theme"></div>
 
-    <fieldset>
-      <legend>Difficulty</legend>
-      <div class="tiers" id="tiers"></div>
-    </fieldset>
+        <p class="step">II · Set the peril <span id="tier-label"></span></p>
+        <div class="runes" id="tiers" role="radiogroup" aria-label="Difficulty"></div>
+        <p class="tier-hint" id="tier-hint">Pick a rune from 1 (Novice) to 5 (Legendary).</p>
 
-    <button type="submit" id="submit">Generate quest</button>
-    <div class="error" id="error" role="alert" hidden></div>
-  </form>
+        <button type="submit" class="forge" id="submit">Forge Quest</button>
+        <div class="error" id="error" role="alert" hidden></div>
+      </form>
 
-  <article class="card quest" id="quest" hidden aria-live="polite"></article>
+      <article class="scroll" id="quest" hidden aria-live="polite"></article>
+    </section>
 
-  <section class="card recent">
-    <h2>Last 5 quests</h2>
-    <ul id="recent"></ul>
-    <p class="empty" id="recent-empty">No quests yet. Generate one above.</p>
-  </section>
+    <aside class="panel">
+      <h2>The Chronicle</h2>
+      <p class="sub">The last five quests forged.</p>
+      <ul class="chronicle" id="recent"></ul>
+      <p class="empty" id="recent-empty">No quests yet. Your legend begins above.</p>
+    </aside>
+  </div>
+
+  <footer>RuneRoute · <a href="/docs">API docs</a></footer>
 </main>
 
 <script>
   // All server data is rendered with textContent / DOM nodes, never innerHTML,
-  // so quest text can't inject markup.
+  // so quest text can't inject markup. Validation is left to the API: the form
+  // sends whatever was picked (even nothing) and shows the API's messages.
   const $ = (id) => document.getElementById(id);
   const el = (tag, text, cls) => {
     const node = document.createElement(tag);
@@ -93,25 +223,50 @@
     if (cls) node.className = cls;
     return node;
   };
-  const SOURCE_LABELS = { template: "Procedural", claude: "Written by Claude", gemini: "Written by Gemini", openai: "Written by OpenAI" };
-  const FALLBACK_OPTIONS = {
-    themes: ["forest", "haunted", "desert", "coastal", "frozen"],
-    difficulties: [1, 2, 3, 4, 5].map((level) => ({ level, label: "Tier " + level })),
+
+  const REALMS = {
+    forest:  { icon: "🌲", color: "#6fcf8e", blurb: "Ancient groves & fey" },
+    haunted: { icon: "👻", color: "#b48cff", blurb: "Restless spirits" },
+    desert:  { icon: "🏜️", color: "#f0a04b", blurb: "Buried temples" },
+    coastal: { icon: "🌊", color: "#4fc3e8", blurb: "Storms & sea-wyrms" },
+    frozen:  { icon: "❄️", color: "#a9e4ff", blurb: "Endless winter" },
   };
+  const RUNE_GLYPHS = ["ᚠ", "ᚢ", "ᚦ", "ᚨ", "ᛟ"];
+  const SOURCE_LABELS = { template: "Procedural", claude: "✦ Written by Claude", gemini: "✦ Written by Gemini", openai: "✦ Written by OpenAI" };
+  const FALLBACK_OPTIONS = {
+    themes: Object.keys(REALMS),
+    difficulties: [1, 2, 3, 4, 5].map((level) => ({ level, label: "Tier " + level, recommended_party_level: "?" })),
+  };
+  const realm = (theme) => REALMS[theme] || { icon: "📜", color: "#e2b65c", blurb: "" };
+  const capitalize = (s) => s[0].toUpperCase() + s.slice(1);
+  const pips = (n) => "◆".repeat(n) + "◇".repeat(5 - n);
+
+  function radio(name, value, id) {
+    return Object.assign(document.createElement("input"), { type: "radio", name, value, id, className: "choice" });
+  }
 
   function renderOptions({ themes, difficulties }) {
     for (const theme of themes) {
-      const option = el("option", theme[0].toUpperCase() + theme.slice(1));
-      option.value = theme;
-      $("theme").append(option);
+      const info = realm(theme);
+      const input = radio("theme", theme, "t-" + theme);
+      const card = el("label", undefined, "theme-card");
+      card.htmlFor = input.id;
+      card.style.setProperty("--c", info.color);
+      card.append(el("span", info.icon, "icon"), el("b", capitalize(theme)), el("small", info.blurb));
+      input.addEventListener("change", () => { document.body.dataset.theme = theme; });
+      $("themes").append(input, card);
     }
     for (const tier of difficulties) {
-      const input = Object.assign(document.createElement("input"),
-        { type: "radio", name: "difficulty", id: "d" + tier.level, value: tier.level });
-      const label = el("label");
-      label.htmlFor = input.id;
-      label.append(el("b", String(tier.level)), document.createTextNode(tier.label));
-      $("tiers").append(input, label);
+      const input = radio("difficulty", tier.level, "d" + tier.level);
+      const stone = el("label", undefined, "rune");
+      stone.htmlFor = input.id;
+      stone.append(el("span", RUNE_GLYPHS[tier.level - 1] || "ᛝ", "glyph"), el("b", String(tier.level)), el("small", tier.label));
+      input.addEventListener("change", () => {
+        $("tier-label").textContent = "· " + tier.label;
+        $("tier-hint").textContent = `Level ${tier.level} challenges · party level ${tier.recommended_party_level}` +
+          (tier.level >= 3 ? " · ends with a dragon 🐉" : "");
+      });
+      $("tiers").append(input, stone);
     }
   }
 
@@ -120,7 +275,7 @@
     box.replaceChildren();
     const messages = Object.values(error.fields || {});
     if (messages.length > 1) {
-      box.append(el("strong", "Please fix the following:"));
+      box.append(el("strong", error.message && error.message.includes("Both") ? "Both a realm and a peril are required." : "The runes are unclear:"));
       const list = el("ul");
       messages.forEach((m) => list.append(el("li", m)));
       box.append(list);
@@ -130,36 +285,71 @@
     box.hidden = false;
   }
 
+  function questAsText(q) {
+    return [q.title, `${capitalize(q.theme)} · Tier ${q.difficulty} (${q.difficulty_label})`, "", q.description, "",
+            "Objectives:", ...q.objectives.map((o, i) => `${i + 1}. ${o}`), "", `Reward: ${q.reward}`].join("\n");
+  }
+
   function renderQuest(quest) {
     const card = $("quest");
-    card.replaceChildren(el("h2", quest.title));
-    const meta = el("div", undefined, "meta");
-    [quest.theme, `Tier ${quest.difficulty} · ${quest.difficulty_label}`,
-     `Party level ${quest.recommended_party_level}`, quest.estimated_duration,
-     SOURCE_LABELS[quest.source] || "Procedural"]
-      .forEach((t) => meta.append(el("span", t, "chip")));
-    const objectives = el("ol");
-    quest.objectives.forEach((o) => objectives.append(el("li", o)));
-    card.append(meta, el("p", quest.description), el("h3", "Objectives"), objectives,
-                el("h3", "Reward"), el("p", quest.reward));
-    card.hidden = false;
+    card.replaceChildren();
+
+    const seal = el("div", String(quest.difficulty), "seal");
+    seal.setAttribute("aria-hidden", "true");
+    seal.append(el("small", quest.difficulty_label.toUpperCase()));
+
+    const chips = el("div", undefined, "chips");
+    [`${realm(quest.theme).icon} ${capitalize(quest.theme)}`, `${pips(quest.difficulty)} ${quest.difficulty_label}`,
+     `Party lvl ${quest.recommended_party_level}`, `⏳ ${quest.estimated_duration}`]
+      .forEach((t) => chips.append(el("span", t, "chip")));
+    chips.append(el("span", SOURCE_LABELS[quest.source] || "Procedural", "chip source"));
+
+    const objectives = el("ol", undefined, "objectives");
+    quest.objectives.forEach((o) => {
+      const label = el("label");
+      label.append(Object.assign(document.createElement("input"), { type: "checkbox" }), el("span", o));
+      const li = el("li");
+      li.append(label);
+      objectives.append(li);
+    });
+
+    const reward = el("div", undefined, "reward");
+    reward.append(el("span", "💰", "coin"), el("span", quest.reward));
+
+    const copy = el("button", "📋 Copy quest", "ghost");
+    copy.type = "button";
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(questAsText(quest)); copy.textContent = "✓ Copied"; }
+      catch { copy.textContent = "Copy unavailable"; }
+      setTimeout(() => { copy.textContent = "📋 Copy quest"; }, 1800);
+    });
+    const actions = el("div", undefined, "scroll-actions");
+    actions.append(copy);
+
+    card.append(seal, el("h2", quest.title), chips, el("p", quest.description, "lore"),
+                el("div", "✦ ✦ ✦", "divider"), el("h3", "Objectives"), objectives, reward, actions);
+    // Re-trigger the unroll animation for each new quest.
+    card.hidden = true; void card.offsetWidth; card.hidden = false;
+    document.body.dataset.theme = quest.theme;
   }
 
   async function loadRecent() {
     try {
-      const res = await fetch("/last-quests");
-      const quests = await res.json();
+      const quests = await (await fetch("/last-quests")).json();
       const list = $("recent");
       list.replaceChildren();
       for (const quest of quests) {
-        const item = el("li");
-        item.tabIndex = 0;
-        item.append(el("div", quest.title),
-          el("small", `${quest.theme} · tier ${quest.difficulty} · ${new Date(quest.created_at).toLocaleTimeString()}`));
-        const open = () => { renderQuest(quest); $("quest").scrollIntoView({ behavior: "smooth" }); };
-        item.addEventListener("click", open);
-        item.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
-        list.append(item);
+        const button = el("button");
+        button.type = "button";
+        button.append(el("span", realm(quest.theme).icon, "icon"), el("span", quest.title, "t"));
+        const meta = el("span", undefined, "m");
+        meta.append(el("span", pips(quest.difficulty), "pips"),
+                    document.createTextNode(` · ${new Date(quest.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`));
+        button.append(meta);
+        button.addEventListener("click", () => { renderQuest(quest); $("quest").scrollIntoView({ behavior: "smooth", block: "start" }); });
+        const li = el("li");
+        li.append(button);
+        list.append(li);
       }
       $("recent-empty").hidden = quests.length > 0;
     } catch { /* history is non-essential; leave it as is */ }
@@ -168,14 +358,13 @@
   $("form").addEventListener("submit", async (event) => {
     event.preventDefault();
     $("error").hidden = true;
-    const checked = document.querySelector('input[name="difficulty"]:checked');
-    // Send whatever the user picked (even nothing) and let the API explain problems,
-    // so the UI and API share one source of truth for validation.
-    const body = { theme: $("theme").value, difficulty: checked ? Number(checked.value) : null };
+    const theme = document.querySelector('input[name="theme"]:checked');
+    const tier = document.querySelector('input[name="difficulty"]:checked');
+    const body = { theme: theme ? theme.value : "", difficulty: tier ? Number(tier.value) : "" };
 
     const button = $("submit");
     button.disabled = true;
-    button.textContent = "Generating…";
+    button.replaceChildren(el("span", undefined, "spinner"), document.createTextNode("Consulting the runes…"));
     try {
       const res = await fetch("/generate-quest", {
         method: "POST",
@@ -185,12 +374,13 @@
       const data = await res.json();
       if (!res.ok) return showError(data.error || {});
       renderQuest(data);
+      $("quest").scrollIntoView({ behavior: "smooth", block: "start" });
       loadRecent();
     } catch {
       showError({ message: "Could not reach the server. Is it running?" });
     } finally {
       button.disabled = false;
-      button.textContent = "Generate quest";
+      button.textContent = "Forge Quest";
     }
   });
 
