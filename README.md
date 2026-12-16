@@ -239,6 +239,35 @@ Each theme has 6 options per pool and 7 complications. That gives 6⁴ × 36 tit
 
 CI runs the suite on every push (`.github/workflows/tests.yml`).
 
+## AI Usage
+
+### Approach
+
+I used AI as a collaborative engineering tool to accelerate development, explore alternative solutions, and improve code quality while retaining ownership of architectural decisions and implementation.
+
+### Tools and Usage
+
+| Tool | Purpose | Human Validation |
+|---|---|---|
+| Claude | Requirement analysis and architectural exploration | Evaluated trade-offs and selected solutions aligned with project constraints |
+| Claude | Implementation assistance and debugging | Reviewed generated code and verified correctness |
+| Claude | Edge-case identification and test generation | Validated test scenarios against expected application behavior |
+| Claude | Code review and documentation | Evaluated suggestions for maintainability, accuracy, and relevance |
+
+### Validation and Refinement
+
+AI-generated suggestions were treated as proposals rather than authoritative solutions. I reviewed them for:
+
+- Correctness and alignment with requirements
+- Unnecessary complexity and overengineering
+- Error handling and edge cases
+- Security and performance implications
+- Readability and maintainability
+
+### Ownership
+
+AI accelerated the development process, but the final technical decisions, validation, and responsibility for the submitted implementation remain mine.
+
 ## Project structure
 
 ```
