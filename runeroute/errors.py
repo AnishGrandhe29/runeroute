@@ -56,7 +56,7 @@ def register_error_handlers(app: FastAPI) -> None:
         for err in exc.errors():
             field, message = _describe_framework_error(err)
             fields.setdefault(field, message)
-        return _error(422, "validation_error", "; ".join(fields.values()), fields)
+        return _error(422, "validation_error", " ".join(fields.values()), fields)
 
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
