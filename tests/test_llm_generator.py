@@ -103,3 +103,30 @@ def test_validates_input_before_calling_the_model():
     with pytest.raises(QuestValidationError):
         make_generator(client).generate("", 3)
     assert client.messages.calls == []
+
+
+def test_prompt_requests_level_and_dragon_phrases_from_tier_3():
+    client = fake_client(response=ok_response())
+    gen = make_generator(client)
+    gen.generate("forest", 2)
+    gen.generate("forest", 3)
+    low, high = (c["messages"][0]["content"] for c in client.messages.calls)
+    assert "'level 2 challenges'" in low and "defeat the dragon" not in low
+    assert "'level 3 challenges'" in high and "'defeat the dragon'" in high
+
+
+def test_appends_required_phrases_when_model_omits_them():
+    quest = make_generator(fake_client(response=ok_response())).generate("forest", 3)
+    assert "defeat the dragon" in quest.description
+    assert "level 3 challenges" in quest.description
+    assert any(o.startswith("Defeat the dragon") for o in quest.objectives)
+    assert quest.objectives[-1] == GOOD_DRAFT.objectives[-1]  # final goal stays last
+
+
+def test_does_not_duplicate_phrases_the_model_already_wrote():
+    draft = GOOD_DRAFT.model_copy(
+        update={"description": "Face level 3 challenges, then defeat the dragon of the grove."}
+    )
+    quest = make_generator(fake_client(response=ok_response(draft))).generate("forest", 3)
+    assert quest.description == draft.description
+    assert quest.objectives == draft.objectives

@@ -20,8 +20,9 @@ from typing import Any
 import anthropic
 from pydantic import BaseModel, ValidationError
 
-from runeroute.domain import DifficultyTier, Quest, Theme, get_tier
+from runeroute.domain import DifficultyTier, Quest, Theme, dragon_sentence, get_tier, level_sentence
 from runeroute.generators.base import QuestGenerator
+from runeroute.generators.content import THEME_CONTENT
 from runeroute.validation import validate_difficulty, validate_theme
 
 logger = logging.getLogger(__name__)
@@ -119,6 +120,14 @@ class LLMQuestGenerator:
             f"Stakes: {tier.stakes}",
             f"Include exactly {tier.complications} complication(s) that make the quest harder.",
             f"Reward scale: {tier.reward}",
+            f"The description must contain the exact phrase 'level {tier.level} challenges'.",
+        ]
+        if tier.dragon_climax:
+            lines.append(
+                f"The quest must climax with the party having to defeat the dragon "
+                f"({THEME_CONTENT[theme].dragon}); use the exact phrase 'defeat the dragon'."
+            )
+        lines += [
             "",
             "Fill in: a short evocative title; a 3-5 sentence description; an ordered list "
             "of 3-7 concrete objectives (one per complication included); and the reward.",
@@ -152,4 +161,21 @@ class LLMQuestGenerator:
         )
         if not (draft.title and draft.description and draft.objectives and draft.reward):
             raise LLMOutputError("quest is missing required content")
-        return draft
+        return _ensure_required_phrases(draft, theme, tier)
+
+
+def _ensure_required_phrases(draft: QuestDraft, theme: Theme, tier: DifficultyTier) -> QuestDraft:
+    """Models usually follow the phrasing instructions, but not always.
+
+    Rather than discard an otherwise good quest, append the same standard
+    sentences the template generator uses, so every quest reliably states
+    its challenge level and (tier 3+) its dragon climax.
+    """
+    description = draft.description
+    objectives = list(draft.objectives)
+    if tier.dragon_climax and "defeat the dragon" not in description.lower():
+        description += " " + dragon_sentence(THEME_CONTENT[theme].dragon)
+        objectives.insert(-1, f"Defeat the dragon: {THEME_CONTENT[theme].dragon}.")
+    if f"level {tier.level} challenges" not in description.lower():
+        description += " " + level_sentence(tier)
+    return draft.model_copy(update={"description": description, "objectives": objectives})

@@ -10,7 +10,7 @@ import random
 import threading
 from typing import Any
 
-from runeroute.domain import Quest, Theme, get_tier
+from runeroute.domain import Quest, Theme, dragon_sentence, get_tier, level_sentence
 from runeroute.generators.content import THEME_CONTENT
 from runeroute.validation import validate_difficulty, validate_theme
 
@@ -86,11 +86,15 @@ class TemplateQuestGenerator:
         ]
         if complications:
             paragraphs.append("But nothing is simple: " + _join_clauses(complications) + ".")
+        if tier.dragon_climax:
+            paragraphs.append(dragon_sentence(content.dragon))
+        paragraphs.append(level_sentence(tier))
 
         objectives = [
             f"Travel {location}.",
             f"Confront {threat}.",
             *(f"Overcome the complication: {c}." for c in complications),
+            *([f"Defeat the dragon: {content.dragon}."] if tier.dragon_climax else []),
             f"{objective[0].upper()}{objective[1:]}.",
         ]
 
