@@ -15,7 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from runeroute.schemas import ErrorBody, ErrorResponse, RequestInvalid
+from runeroute.schemas import INVALID_INPUT_PREFIX, ErrorBody, ErrorResponse, RequestInvalid
 from runeroute.validation import QuestValidationError
 
 logger = logging.getLogger(__name__)
@@ -44,11 +44,11 @@ def _describe_framework_error(err: dict) -> tuple[str, str]:
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestInvalid)
     async def _request_invalid(_: Request, exc: RequestInvalid) -> JSONResponse:
-        return _error(422, "validation_error", str(exc), exc.fields)
+        return _error(400, "validation_error", exc.message, exc.fields)
 
     @app.exception_handler(QuestValidationError)
     async def _quest_invalid(_: Request, exc: QuestValidationError) -> JSONResponse:
-        return _error(422, "validation_error", exc.message, {exc.field: exc.message})
+        return _error(400, "validation_error", f"{INVALID_INPUT_PREFIX} {exc.message}", {exc.field: exc.message})
 
     @app.exception_handler(RequestValidationError)
     async def _framework_invalid(_: Request, exc: RequestValidationError) -> JSONResponse:
@@ -56,7 +56,7 @@ def register_error_handlers(app: FastAPI) -> None:
         for err in exc.errors():
             field, message = _describe_framework_error(err)
             fields.setdefault(field, message)
-        return _error(422, "validation_error", " ".join(fields.values()), fields)
+        return _error(400, "validation_error", f"{INVALID_INPUT_PREFIX} " + " ".join(fields.values()), fields)
 
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:

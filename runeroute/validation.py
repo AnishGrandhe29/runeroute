@@ -15,11 +15,16 @@ from runeroute.domain import MAX_DIFFICULTY, MIN_DIFFICULTY, Theme
 _MAX_ECHO_LENGTH = 40  # never reflect arbitrarily long user input back
 
 
+REQUIRED = "required"
+INVALID = "invalid"
+
+
 class QuestValidationError(ValueError):
-    def __init__(self, field: str, message: str) -> None:
+    def __init__(self, field: str, message: str, code: str = INVALID) -> None:
         super().__init__(message)
         self.field = field
         self.message = message
+        self.code = code  # REQUIRED (missing/blank) or INVALID (present but wrong)
 
 
 def _echo(value: str) -> str:
@@ -34,14 +39,12 @@ def validate_theme(raw: Any) -> Theme:
     """Normalise a raw theme (case/whitespace-insensitive) into a ``Theme``."""
     if isinstance(raw, Theme):
         return raw
-    if raw is None:
-        raise QuestValidationError("theme", f"Theme is required. Choose one of: {_theme_choices()}.")
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        raise QuestValidationError("theme", f"Theme is required. Choose one of: {_theme_choices()}.", REQUIRED)
     if not isinstance(raw, str):
         raise QuestValidationError("theme", f"Theme must be text. Choose one of: {_theme_choices()}.")
 
     normalised = raw.strip().lower()
-    if not normalised:
-        raise QuestValidationError("theme", f"Theme cannot be empty. Choose one of: {_theme_choices()}.")
     try:
         return Theme(normalised)
     except ValueError:
@@ -54,7 +57,7 @@ def validate_difficulty(raw: Any) -> int:
     """Accept an int (or a string of digits, e.g. from a form) between 1 and 5."""
     range_hint = f"between {MIN_DIFFICULTY} and {MAX_DIFFICULTY}"
     if raw is None or (isinstance(raw, str) and not raw.strip()):
-        raise QuestValidationError("difficulty", f"Difficulty is required. Use a whole number {range_hint}.")
+        raise QuestValidationError("difficulty", f"Difficulty is required. Use a whole number {range_hint}.", REQUIRED)
 
     # bool is a subclass of int in Python; `true` must not silently become 1.
     if isinstance(raw, bool):

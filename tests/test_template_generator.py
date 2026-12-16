@@ -73,3 +73,20 @@ def test_does_not_crash_when_uniqueness_attempts_are_exhausted():
 def test_rejects_invalid_input_when_called_directly(generator, theme, difficulty):
     with pytest.raises(QuestValidationError):
         generator.generate(theme, difficulty)
+
+
+def test_forest_level_3_mentions_dragon_and_level_challenges(generator):
+    # Acceptance check from the brief: theme 'forest', difficulty 3.
+    for _ in range(20):  # every forest/3 quest, not just a lucky one
+        description = generator.generate("forest", 3).description
+        assert "defeat the dragon" in description
+        assert "level 3 challenges" in description
+
+
+@pytest.mark.parametrize("theme", list(Theme))
+@pytest.mark.parametrize("difficulty", range(1, 6))
+def test_level_phrase_always_present_and_dragon_only_from_tier_3(generator, theme, difficulty):
+    quest = generator.generate(theme, difficulty)
+    assert f"level {difficulty} challenges" in quest.description
+    assert ("defeat the dragon" in quest.description) == (difficulty >= 3)
+    assert any(o.startswith("Defeat the dragon") for o in quest.objectives) == (difficulty >= 3)

@@ -8,6 +8,7 @@ x 36 titles gives tens of thousands of distinct quests per theme and tier.
 Fragments are written to slot into fixed sentence shapes:
   "{giver} asks the party to {objective} {location}."
   "Standing in the way is {threat} {antagonist}."
+  "At the climax, the party must defeat the dragon: {dragon}."  (tier 3+)
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ class ThemeContent:
     complications: tuple[str, ...]
     title_adjectives: tuple[str, ...]
     title_nouns: tuple[str, ...]
+    dragon: str  # the climactic foe for tier 3+ quests
 
 
 THEME_CONTENT: dict[Theme, ThemeContent] = {
@@ -73,6 +75,7 @@ THEME_CONTENT: dict[Theme, ThemeContent] = {
         ),
         title_adjectives=("Verdant", "Thorned", "Silent", "Hollow", "Emerald", "Tangled"),
         title_nouns=("Grove", "Root", "Bough", "Hunt", "Wildwood", "Seed"),
+        dragon="an ancient moss-scaled wyrm coiled around the oldest tree",
     ),
     Theme.HAUNTED: ThemeContent(
         givers=(
@@ -118,6 +121,7 @@ THEME_CONTENT: dict[Theme, ThemeContent] = {
         ),
         title_adjectives=("Whispering", "Pale", "Forsaken", "Crimson", "Restless", "Hollow"),
         title_nouns=("Manor", "Vigil", "Lament", "Requiem", "Shroud", "Echo"),
+        dragon="a skeletal dracolich that haunts the family vault",
     ),
     Theme.DESERT: ThemeContent(
         givers=(
@@ -163,6 +167,7 @@ THEME_CONTENT: dict[Theme, ThemeContent] = {
         ),
         title_adjectives=("Scorched", "Golden", "Buried", "Burning", "Shifting", "Forgotten"),
         title_nouns=("Dune", "Sands", "Oasis", "Tomb", "Mirage", "Sun"),
+        dragon="a sand-scaled desert dragon that sleeps beneath the dunes",
     ),
     Theme.COASTAL: ThemeContent(
         givers=(
@@ -208,6 +213,7 @@ THEME_CONTENT: dict[Theme, ThemeContent] = {
         ),
         title_adjectives=("Drowned", "Salt-Stained", "Sunken", "Stormbound", "Tidal", "Black"),
         title_nouns=("Tide", "Wreck", "Harbour", "Reef", "Voyage", "Deep"),
+        dragon="a storm-breathing sea dragon from the deep trenches",
     ),
     Theme.FROZEN: ThemeContent(
         givers=(
@@ -235,7 +241,7 @@ THEME_CONTENT: dict[Theme, ThemeContent] = {
             "beneath the aurora at the top of the world",
         ),
         antagonists=(
-            "white dragon hoarding the sun's warmth",
+            "ice troll warlord who hoards the last of the firewood",
             "frost giant chieftain and his war band",
             "pack of winter wolves with glowing eyes",
             "wendigo that wears a friendly face",
@@ -253,5 +259,6 @@ THEME_CONTENT: dict[Theme, ThemeContent] = {
         ),
         title_adjectives=("Frozen", "Silver", "Endless", "Bitter", "Shattered", "Pale"),
         title_nouns=("Winter", "Peak", "Frost", "Glacier", "Night", "Crown"),
+        dragon="a white dragon brooding atop the highest glacier",
     ),
 }

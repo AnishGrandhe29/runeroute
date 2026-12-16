@@ -44,19 +44,30 @@ class DifficultyTier:
     complications: int  # how many complications the quest carries
     reward: str
     duration: str
+    dragon_climax: bool  # from tier 3 up, the quest ends with a dragon fight
 
 
 DIFFICULTY_TIERS: dict[int, DifficultyTier] = {
-    1: DifficultyTier(1, "Novice", "1-3", "a lone, weakened", "Only a handful of locals are at risk.", 0, "a pouch of silver and a local's gratitude", "a single session"),
-    2: DifficultyTier(2, "Adept", "4-6", "a cunning", "A whole village will suffer if the party fails.", 1, "fifty gold crowns and a minor enchanted trinket", "1-2 sessions"),
-    3: DifficultyTier(3, "Veteran", "7-10", "a battle-hardened", "The fate of a region hangs in the balance.", 2, "a rare enchanted weapon and a noble's favour", "2-3 sessions"),
-    4: DifficultyTier(4, "Heroic", "11-15", "a dreaded, well-guarded", "A kingdom's survival depends on the outcome.", 3, "a hoard of gold, a title of nobility and an artefact of power", "3-5 sessions"),
-    5: DifficultyTier(5, "Legendary", "16-20", "an ancient, near-unstoppable", "Failure would unravel the world itself.", 4, "a legendary artefact and a place in the songs of ages", "a full campaign arc"),
+    1: DifficultyTier(1, "Novice", "1-3", "a lone, weakened", "Only a handful of locals are at risk.", 0, "a pouch of silver and a local's gratitude", "a single session", False),
+    2: DifficultyTier(2, "Adept", "4-6", "a cunning", "A whole village will suffer if the party fails.", 1, "fifty gold crowns and a minor enchanted trinket", "1-2 sessions", False),
+    3: DifficultyTier(3, "Veteran", "7-10", "a battle-hardened", "The fate of a region hangs in the balance.", 2, "a rare enchanted weapon and a noble's favour", "2-3 sessions", True),
+    4: DifficultyTier(4, "Heroic", "11-15", "a dreaded, well-guarded", "A kingdom's survival depends on the outcome.", 3, "a hoard of gold, a title of nobility and an artefact of power", "3-5 sessions", True),
+    5: DifficultyTier(5, "Legendary", "16-20", "an ancient, near-unstoppable", "Failure would unravel the world itself.", 4, "a legendary artefact and a place in the songs of ages", "a full campaign arc", True),
 }
 
 
 def get_tier(difficulty: int) -> DifficultyTier:
     return DIFFICULTY_TIERS[difficulty]
+
+
+# Standard sentences every generator includes, so a quest always states its
+# challenge level and, from tier 3 up, its dragon climax in the same words.
+def level_sentence(tier: DifficultyTier) -> str:
+    return f"This {tier.label} quest features level {tier.level} challenges."
+
+
+def dragon_sentence(dragon: str) -> str:
+    return f"At the climax, the party must defeat the dragon: {dragon}."
 
 
 def _utcnow() -> datetime:

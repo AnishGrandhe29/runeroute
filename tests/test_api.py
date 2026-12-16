@@ -2,11 +2,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from runeroute.api import create_app
+from runeroute.domain import Theme
+from runeroute.generators.content import THEME_CONTENT
 from runeroute.store import QuestStore
 
 
 def generate(client, theme="forest", difficulty=3):
-    return client.post("/api/quests", json={"theme": theme, "difficulty": difficulty})
+    return client.post("/generate-quest", json={"theme": theme, "difficulty": difficulty})
 
 
 def assert_error_shape(response, status, *fields):
@@ -20,9 +22,16 @@ def assert_error_shape(response, status, *fields):
 
 
 class TestCreateQuest:
-    def test_returns_201_with_generated_quest(self, client):
+    def test_haunted_difficulty_2_returns_relevant_quest(self, client):
+        # Acceptance check: POST /generate-quest {'theme': 'haunted', 'difficulty': 2}.
+        body = client.post("/generate-quest", json={"theme": "haunted", "difficulty": 2}).json()
+        assert body["theme"] == "haunted" and body["difficulty"] == 2
+        assert "level 2 challenges" in body["description"]
+        assert any(loc in body["description"] for loc in THEME_CONTENT[Theme.HAUNTED].locations)
+
+    def test_returns_200_with_generated_quest(self, client):
         response = generate(client, "haunted", 4)
-        assert response.status_code == 201
+        assert response.status_code == 200
         body = response.json()
         assert body["theme"] == "haunted"
         assert body["difficulty"] == 4
@@ -32,7 +41,7 @@ class TestCreateQuest:
 
     def test_normalises_theme_and_accepts_numeric_string(self, client):
         response = generate(client, "  DESERT ", "2")
-        assert response.status_code == 201
+        assert response.status_code == 200
         assert response.json()["theme"] == "desert"
         assert response.json()["difficulty"] == 2
 
@@ -41,16 +50,16 @@ class TestCreateQuest:
         assert len(descriptions) == 20
 
     def test_ignores_unknown_extra_fields(self, client):
-        response = client.post("/api/quests", json={"theme": "forest", "difficulty": 1, "admin": True})
-        assert response.status_code == 201
+        response = client.post("/generate-quest", json={"theme": "forest", "difficulty": 1, "admin": True})
+        assert response.status_code == 200
 
 
 class TestCreateQuestValidation:
     @pytest.mark.parametrize(
         "payload, field, fragment",
         [
-            ({"theme": "", "difficulty": 3}, "theme", "cannot be empty"),
-            ({"theme": "   ", "difficulty": 3}, "theme", "cannot be empty"),
+            ({"theme": "", "difficulty": 3}, "theme", "required"),
+            ({"theme": "   ", "difficulty": 3}, "theme", "required"),
             ({"theme": "space", "difficulty": 3}, "theme", "Unknown theme"),
             ({"theme": None, "difficulty": 3}, "theme", "required"),
             ({"difficulty": 3}, "theme", "required"),
@@ -65,30 +74,38 @@ class TestCreateQuestValidation:
             ({"theme": "forest"}, "difficulty", "required"),
         ],
     )
-    def test_invalid_field_returns_422_with_friendly_message(self, client, payload, field, fragment):
-        error = assert_error_shape(client.post("/api/quests", json=payload), 422, field)
+    def test_invalid_field_returns_400_with_friendly_message(self, client, payload, field, fragment):
+        error = assert_error_shape(client.post("/generate-quest", json=payload), 400, field)
         assert error["code"] == "validation_error"
         assert fragment in error["fields"][field]
 
+    def test_unknown_theme_and_out_of_range_difficulty(self, client):
+        # Acceptance check: {'theme': 'unknown', 'difficulty': 6} -> 400 "invalid inputs".
+        error = assert_error_shape(client.post("/generate-quest", json={"theme": "unknown", "difficulty": 6}), 400, "theme", "difficulty")
+        assert error["message"].startswith("Invalid input.")
+
+    @pytest.mark.parametrize("payload", [{"theme": "", "difficulty": ""}, {}, {"theme": None, "difficulty": None}, {"theme": "  ", "difficulty": " "}])
+    def test_empty_theme_and_difficulty_says_both_required(self, client, payload):
+        # Acceptance check: {'theme': '', 'difficulty': ''} -> 400 "both fields are required".
+        error = assert_error_shape(client.post("/generate-quest", json=payload), 400, "theme", "difficulty")
+        assert error["message"] == "Invalid input. Both theme and difficulty are required."
+
     def test_reports_all_invalid_fields_at_once(self, client):
-        error = assert_error_shape(client.post("/api/quests", json={"theme": "", "difficulty": 9}), 422, "theme", "difficulty")
+        error = assert_error_shape(client.post("/generate-quest", json={"theme": "", "difficulty": 9}), 400, "theme", "difficulty")
         assert "Theme" in error["message"] and "Difficulty" in error["message"]
 
-    def test_empty_object_reports_both_fields_required(self, client):
-        assert_error_shape(client.post("/api/quests", json={}), 422, "theme", "difficulty")
-
     def test_missing_body(self, client):
-        error = assert_error_shape(client.post("/api/quests"), 422, "body")
+        error = assert_error_shape(client.post("/generate-quest"), 400, "body")
         assert "required" in error["message"]
 
     def test_malformed_json(self, client):
-        response = client.post("/api/quests", content="{theme: forest", headers={"Content-Type": "application/json"})
-        error = assert_error_shape(response, 422, "body")
+        response = client.post("/generate-quest", content="{theme: forest", headers={"Content-Type": "application/json"})
+        error = assert_error_shape(response, 400, "body")
         assert "valid JSON" in error["message"]
 
     @pytest.mark.parametrize("body", [[1, 2], "forest", 3])
     def test_non_object_json_body(self, client, body):
-        error = assert_error_shape(client.post("/api/quests", json=body), 422, "body")
+        error = assert_error_shape(client.post("/generate-quest", json=body), 400, "body")
         assert "JSON object" in error["message"]
 
     def test_invalid_requests_are_not_stored(self, client, store):
@@ -99,32 +116,33 @@ class TestCreateQuestValidation:
 
 class TestRecentQuests:
     def test_empty_history(self, client):
-        response = client.get("/api/quests/recent")
+        response = client.get("/last-quests")
         assert response.status_code == 200
-        assert response.json() == {"count": 0, "quests": []}
+        assert response.json() == []
 
     def test_returns_last_five_newest_first(self, client):
         ids = [generate(client).json()["id"] for _ in range(7)]
-        body = client.get("/api/quests/recent").json()
-        assert body["count"] == 5
-        assert [q["id"] for q in body["quests"]] == list(reversed(ids))[:5]
+        body = client.get("/last-quests").json()
+        assert isinstance(body, list) and len(body) == 5
+        assert [q["id"] for q in body] == list(reversed(ids))[:5]
+        assert all(q["description"] for q in body)
 
     def test_limit_parameter(self, client):
         for _ in range(4):
             generate(client)
-        assert client.get("/api/quests/recent?limit=2").json()["count"] == 2
+        assert len(client.get("/last-quests?limit=2").json()) == 2
 
     @pytest.mark.parametrize("limit", ["0", "6", "abc", "-1"])
-    def test_invalid_limit_returns_422(self, client, limit):
-        assert_error_shape(client.get(f"/api/quests/recent?limit={limit}"), 422, "limit")
+    def test_invalid_limit_returns_400(self, client, limit):
+        assert_error_shape(client.get(f"/last-quests?limit={limit}"), 400, "limit")
 
 
 class TestMetaEndpoints:
     def test_health(self, client):
-        assert client.get("/api/health").json() == {"status": "ok", "generator": "template"}
+        assert client.get("/health").json() == {"status": "ok", "generator": "template"}
 
     def test_options_lists_themes_and_tiers(self, client):
-        body = client.get("/api/options").json()
+        body = client.get("/options").json()
         assert body["themes"] == ["forest", "haunted", "desert", "coastal", "frozen"]
         assert [d["level"] for d in body["difficulties"]] == [1, 2, 3, 4, 5]
 
@@ -134,10 +152,10 @@ class TestMetaEndpoints:
         assert "text/html" in response.headers["content-type"]
 
     def test_unknown_route_uses_error_shape(self, client):
-        assert assert_error_shape(client.get("/api/nope"), 404)["code"] == "not_found"
+        assert assert_error_shape(client.get("/nope"), 404)["code"] == "not_found"
 
     def test_wrong_method_uses_error_shape(self, client):
-        assert assert_error_shape(client.delete("/api/quests"), 405)["code"] == "method_not_allowed"
+        assert assert_error_shape(client.delete("/generate-quest"), 405)["code"] == "method_not_allowed"
 
 
 def test_generator_crash_returns_friendly_500_without_internals():
