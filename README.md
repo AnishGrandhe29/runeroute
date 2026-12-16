@@ -6,10 +6,10 @@ It's built for narrative designers and game masters who need many varied quests 
 - **REST API** (FastAPI): generate a quest, list the last 5, discover the valid options
 - **Pluggable generators** behind one interface:
   - `template` (default): a procedural engine. It's offline, free, instant and guarantees unique quests
-  - `gemini` / `claude` (optional): an LLM writes the quest through structured outputs and falls back to `template` on any failure
+  - `gemini` / `openai` / `claude` (optional): an LLM writes the quest through structured outputs and falls back to `template` on any failure
 - **Strict, friendly validation** with one consistent error format
 - **Web UI** at `/` and interactive API docs at `/docs`
-- **179 automated tests, 99% line coverage**
+- **192 automated tests, 99% line coverage**
 
 ---
 
@@ -157,28 +157,33 @@ All settings are optional. Put them in a `.env` file in the project folder (copy
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `RUNEROUTE_GENERATOR` | `template` | `template`, `claude` or `gemini` (`llm` still works as an alias for `claude`) |
+| `RUNEROUTE_GENERATOR` | `template` | `template`, `gemini`, `openai` or `claude` (`llm` still works as an alias for `claude`) |
 | `GEMINI_API_KEY` | none | Needed for `gemini`. Read directly by Google's SDK |
 | `RUNEROUTE_GEMINI_MODEL` | `gemini-flash-latest` | Gemini model; the default alias always points at Google's current Flash model |
+| `OPENAI_API_KEY` | none | Needed for `openai`. Read directly by the OpenAI SDK |
+| `RUNEROUTE_OPENAI_MODEL` | `gpt-5.6-luna` | OpenAI model; set it to any model your account can use |
 | `ANTHROPIC_API_KEY` | none | Needed for `claude`. Read directly by the Anthropic SDK |
 | `RUNEROUTE_CLAUDE_MODEL` | `claude-opus-5-5` | Claude model (`RUNEROUTE_LLM_MODEL` is still accepted) |
 | `RUNEROUTE_HISTORY_CAPACITY` | `100` | Quests kept in memory (min 5) |
 
 Invalid values (for example `RUNEROUTE_GENERATOR=gpt`) log a warning and fall back to the default instead of crashing at startup.
 
-### AI mode (Gemini or Claude)
+### AI mode (Gemini, OpenAI or Claude)
 
-1. Get a key: Gemini from [Google AI Studio](https://aistudio.google.com) (has a rate-limited free tier at the time of writing), or Claude from the [Anthropic Console](https://console.anthropic.com) (prepaid credits).
-2. Create `.env` in the project folder:
+1. Get a key from one provider:
+   - **Gemini:** [Google AI Studio](https://aistudio.google.com). It has a rate-limited free tier at the time of writing.
+   - **OpenAI:** [OpenAI Platform](https://platform.openai.com/api-keys). Prepaid credits.
+   - **Claude:** [Anthropic Console](https://console.anthropic.com). Prepaid credits.
+2. Create `.env` in the project folder, using the matching key variable:
 
    ```ini
-   RUNEROUTE_GENERATOR=gemini
-   GEMINI_API_KEY=your-key-here
+   RUNEROUTE_GENERATOR=gemini          # or openai / claude
+   GEMINI_API_KEY=your-key-here        # or OPENAI_API_KEY / ANTHROPIC_API_KEY
    ```
 
 3. Run `uvicorn runeroute.main:app` as usual.
 
-`GET /health` reports the active generator, and each quest's `source` field (and the tag in the web UI) shows who wrote it: `gemini`, `claude`, or `template` if the AI call failed and the fallback was used. The server log explains any fallback, for example a missing key or exhausted quota.
+`GET /health` reports the active generator, and each quest's `source` field (and the tag in the web UI) shows who wrote it: `gemini`, `openai`, `claude`, or `template` if the AI call failed and the fallback was used. The server log explains any fallback, for example a missing key or exhausted quota.
 
 ---
 
@@ -195,6 +200,7 @@ Invalid values (for example `RUNEROUTE_GENERATOR=gpt`) log a warning and fall ba
                  │        │      └── BaseLLMQuestGenerator (llm_base.py)            │
                  │        │            ├── ClaudeQuestGenerator ──► Claude API      │
                  │        │            ├── GeminiQuestGenerator ──► Gemini API      │
+                 │        │            ├── OpenAIQuestGenerator ──► OpenAI API      │
                  │        │            └─ on any failure ─► TemplateQuestGenerator  │
                  │        └──► QuestStore (bounded deque, thread-safe)              │
                  │                                                                  │
@@ -210,7 +216,7 @@ Invalid values (for example `RUNEROUTE_GENERATOR=gpt`) log a warning and fall ba
 | `generators/template.py` | Procedural generation with a uniqueness guarantee |
 | `generators/content.py` | Hand-written story fragments for each theme |
 | `generators/llm_base.py` | Everything the LLM providers share: prompt, validation, required phrasing, recent-title tracking, fallback |
-| `generators/claude.py` / `gemini.py` | One method each: send the prompt to that provider and return a schema-checked draft |
+| `generators/claude.py` / `gemini.py` / `openai_gen.py` | One method each: send the prompt to that provider and return a schema-checked draft (`openai_gen` avoids shadowing the `openai` package) |
 | `store.py` | In-memory history; `recent(limit)` returns newest first |
 | `schemas.py` / `errors.py` | HTTP shapes and error translation |
 | `api.py` | `create_app(generator, store)`: an app factory with injected dependencies |
@@ -231,7 +237,7 @@ Each theme has 6 options per pool and 7 complications. That gives 6⁴ × 36 tit
 ## Design decisions & trade-offs
 
 - **Where the AI is.** With `RUNEROUTE_GENERATOR=gemini` or `claude`, the model writes each quest from a structured prompt: setting, tier, threat, stakes, number of complications, reward scale, and the recent titles to avoid. The required phrases ("level N challenges" and, from tier 3, "defeat the dragon") are requested in the prompt and appended in code if the model leaves them out, so every generator meets the same contract.
-- **Provider-agnostic LLM layer.** `BaseLLMQuestGenerator` holds everything the providers share. Claude and Gemini each implement one method, `_request_draft(prompt)`, plus a list of which SDK errors count as "fall back". Adding another provider means one small class; switching provider is a config change.
+- **Provider-agnostic LLM layer.** `BaseLLMQuestGenerator` holds everything the providers share. Claude, Gemini and OpenAI each implement one method, `_request_draft(prompt)`, plus a list of which SDK errors count as "fall back". Adding a provider is one small class, as the OpenAI addition shows (about 60 lines). Switching provider is a config change.
 - **Procedural default, LLM optional.** The brief asks for unique quests, quickly. Templates are instant, free, deterministic in tests and can't fail. An LLM writes richer prose but adds cost, latency and new ways to fail. Both are available behind the same `QuestGenerator` protocol, chosen by configuration, and the LLM generator wraps the template one as a fallback. That way the endpoint stays up even if the AI provider is down or the key is missing.
 - **Uniqueness is guaranteed, not just likely.** The template generator remembers the fingerprints it has issued and re-rolls on collision. The LLM generator feeds recent titles back into the prompt. Every quest also gets a UUID.
 - **Validation in one place.** The rules live in plain functions used by both the API and the generators. A direct library call is protected the same way as an HTTP call.
@@ -241,7 +247,7 @@ Each theme has 6 options per pool and 7 complications. That gives 6⁴ × 36 tit
 - **`bool` is rejected as a difficulty.** In Python `True == 1`, so a naive `int` check would accept `{"difficulty": true}`.
 - **Bounded history.** The brief asks for a simple list. A `deque(maxlen=N)` behaves like one but can't grow without limit on a long-running server. It's guarded by a lock because FastAPI runs sync endpoints in a thread pool. The trade-off is that history is lost on restart, which is acceptable for this scope. A database store only has to implement `add` and `recent`.
 - **Sync endpoints.** The LLM call is blocking I/O. A sync `def` handler runs in FastAPI's worker threads, so it doesn't block the event loop, and the code stays simpler than full async.
-- **Structured outputs for the LLM.** Both providers are given the same Pydantic schema (`QuestDraft`): Claude through `messages.parse`, Gemini through JSON mode with `response_schema`. That means no regex parsing of free text. Refusals, safety blocks, truncation, invalid JSON and blank fields are still checked and lead to the fallback.
+- **Structured outputs for the LLM.** Every provider is given the same Pydantic schema (`QuestDraft`): Claude through `messages.parse`, Gemini through JSON mode with `response_schema`, and OpenAI through `responses.parse` with `text_format`. That means no regex parsing of free text. Refusals, safety blocks, truncation, invalid JSON and blank fields are still checked and lead to the fallback.
 - **Secrets.** API keys are read by each provider's SDK from the environment, or from `.env`, which is loaded into the environment at startup. They never pass through app code, logs or responses. `.env` is git-ignored and only `.env.example`, with empty values, is committed.
 - **No leaked internals.** A catch-all handler turns unexpected exceptions into a generic `500` and logs the stack trace on the server. Unknown theme values are truncated before they're echoed back.
 - **UI safety.** The page renders server data only through `textContent`, never `innerHTML`. The UI also doesn't duplicate validation: it sends what the user picked and shows the API's messages, so there's a single source of truth.
@@ -265,6 +271,7 @@ Each theme has 6 options per pool and 7 complications. That gives 6⁴ × 36 tit
 | `tests/test_api.py` | Each of the brief's acceptance checks verbatim, endpoints and status codes, every edge case in the error table, the 500 handler not leaking internals |
 | `tests/test_claude_generator.py` | Prompt contents and required phrasing; fallback on connection/429/5xx/credential errors, refusal, truncation, empty output |
 | `tests/test_gemini_generator.py` | JSON-schema request, raw-JSON parsing; fallback on 429/503/network errors, blocked prompts, safety stops, truncation, bad JSON, missing key |
+| `tests/test_openai_generator.py` | Structured-output request; fallback on connection/429/404/500 errors, incomplete responses, refusals, blank fields, missing key |
 | `tests/test_main.py` / `test_dotenv.py` | Settings parsing, generator wiring, `.env` loading and precedence |
 
 The provider tests use fake clients, so no network, key or cost is needed.
@@ -305,7 +312,7 @@ AI accelerated the development process, but the final technical decisions, valid
 ```
 runeroute/
   api.py  config.py  domain.py  errors.py  main.py  schemas.py  store.py  validation.py
-  generators/  base.py  content.py  template.py  llm_base.py  claude.py  gemini.py
+  generators/  base.py  content.py  template.py  llm_base.py  claude.py  gemini.py  openai_gen.py
   static/index.html
 tests/
 requirements.txt  requirements-llm.txt  requirements-dev.txt  .env.example

@@ -87,5 +87,5 @@ class Quest(BaseModel):
     reward: str
     recommended_party_level: str
     estimated_duration: str
-    source: str = Field(description="Which generator produced the quest: 'template', 'claude' or 'gemini'.")
+    source: str = Field(description="Which generator produced the quest: 'template', 'claude', 'gemini' or 'openai'.")
     created_at: datetime = Field(default_factory=_utcnow)

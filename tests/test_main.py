@@ -1,6 +1,7 @@
 from runeroute.config import Settings
 from runeroute.generators.claude import ClaudeQuestGenerator
 from runeroute.generators.gemini import GeminiQuestGenerator
+from runeroute.generators.openai_gen import OpenAIQuestGenerator
 from runeroute.generators.template import TemplateQuestGenerator
 from runeroute.main import build_generator
 
@@ -17,6 +18,14 @@ def test_gemini_setting_uses_gemini_generator():
     gen = build_generator(Settings(generator="gemini", gemini_model="gemini-test"))
     assert isinstance(gen, GeminiQuestGenerator)
     assert gen._model == "gemini-test"
+
+
+def test_openai_setting_uses_openai_generator(monkeypatch):
+    monkeypatch.setenv("RUNEROUTE_GENERATOR", "OpenAI")
+    monkeypatch.setenv("RUNEROUTE_OPENAI_MODEL", "gpt-test")
+    gen = build_generator(Settings.from_env())
+    assert isinstance(gen, OpenAIQuestGenerator)
+    assert gen._model == "gpt-test"
 
 
 def test_legacy_llm_value_maps_to_claude(monkeypatch):
