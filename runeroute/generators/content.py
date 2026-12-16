@@ -28,6 +28,7 @@ class ThemeContent:
     title_adjectives: tuple[str, ...]
     title_nouns: tuple[str, ...]
     dragon: str  # the climactic foe for tier 3+ quests
+    tone: str  # mood guidance for LLM generators
 
 
 THEME_CONTENT: dict[Theme, ThemeContent] = {
@@ -76,6 +77,7 @@ THEME_CONTENT: dict[Theme, ThemeContent] = {
         title_adjectives=("Verdant", "Thorned", "Silent", "Hollow", "Emerald", "Tangled"),
         title_nouns=("Grove", "Root", "Bough", "Hunt", "Wildwood", "Seed"),
         dragon="an ancient moss-scaled wyrm coiled around the oldest tree",
+        tone="Old-growth wonder with an undercurrent of menace: fey bargains, ancient trees that remember, the wild pushing back against settlers.",
     ),
     Theme.HAUNTED: ThemeContent(
         givers=(
@@ -122,6 +124,7 @@ THEME_CONTENT: dict[Theme, ThemeContent] = {
         title_adjectives=("Whispering", "Pale", "Forsaken", "Crimson", "Restless", "Hollow"),
         title_nouns=("Manor", "Vigil", "Lament", "Requiem", "Shroud", "Echo"),
         dragon="a skeletal dracolich that haunts the family vault",
+        tone="Gothic dread and slow-burn mystery: grief, buried family secrets, the dead who want something, more suspense than gore.",
     ),
     Theme.DESERT: ThemeContent(
         givers=(
@@ -168,6 +171,7 @@ THEME_CONTENT: dict[Theme, ThemeContent] = {
         title_adjectives=("Scorched", "Golden", "Buried", "Burning", "Shifting", "Forgotten"),
         title_nouns=("Dune", "Sands", "Oasis", "Tomb", "Mirage", "Sun"),
         dragon="a sand-scaled desert dragon that sleeps beneath the dunes",
+        tone="Sun-bleached grandeur and scarcity: lost empires, buried tombs, water as currency, mirages that lie.",
     ),
     Theme.COASTAL: ThemeContent(
         givers=(
@@ -214,6 +218,7 @@ THEME_CONTENT: dict[Theme, ThemeContent] = {
         title_adjectives=("Drowned", "Salt-Stained", "Sunken", "Stormbound", "Tidal", "Black"),
         title_nouns=("Tide", "Wreck", "Harbour", "Reef", "Voyage", "Deep"),
         dragon="a storm-breathing sea dragon from the deep trenches",
+        tone="Salt, storms and swashbuckling: pirates and merfolk, shifting loyalties, the sea as both treasure and threat.",
     ),
     Theme.FROZEN: ThemeContent(
         givers=(
@@ -260,5 +265,6 @@ THEME_CONTENT: dict[Theme, ThemeContent] = {
         title_adjectives=("Frozen", "Silver", "Endless", "Bitter", "Shattered", "Pale"),
         title_nouns=("Winter", "Peak", "Frost", "Glacier", "Night", "Crown"),
         dragon="a white dragon brooding atop the highest glacier",
+        tone="Bitter survival and isolation: endless winter, dwindling supplies, ancient things sleeping under the ice.",
     ),
 }
