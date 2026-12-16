@@ -1,4 +1,4 @@
-"""LLM generator tests use a fake client: no network, no API key, no cost."""
+"""Claude generator tests use a fake client: no network, no API key, no cost."""
 
 import random
 from types import SimpleNamespace
@@ -7,7 +7,8 @@ import anthropic
 import httpx
 import pytest
 
-from runeroute.generators.llm import LLMQuestGenerator, QuestDraft
+from runeroute.generators.claude import ClaudeQuestGenerator
+from runeroute.generators.llm_base import QuestDraft
 from runeroute.generators.template import TemplateQuestGenerator
 from runeroute.validation import QuestValidationError
 
@@ -37,7 +38,7 @@ def fake_client(**kwargs):
 
 
 def make_generator(client):
-    return LLMQuestGenerator(model="test-model", fallback=TemplateQuestGenerator(rng=random.Random(1)), client=client)
+    return ClaudeQuestGenerator(model="test-model", fallback=TemplateQuestGenerator(rng=random.Random(1)), client=client)
 
 
 def ok_response(draft=GOOD_DRAFT, stop_reason="end_turn"):
@@ -48,7 +49,7 @@ def test_uses_model_output_and_adds_tier_metadata():
     client = fake_client(response=ok_response())
     quest = make_generator(client).generate("forest", 2)
 
-    assert quest.source == "llm"
+    assert quest.source == "claude"
     assert quest.title == GOOD_DRAFT.title
     assert quest.difficulty_label == "Adept"
     call = client.messages.calls[0]

@@ -14,7 +14,10 @@ from dataclasses import dataclass
 logger = logging.getLogger(__name__)
 
 GENERATOR_TEMPLATE = "template"
-GENERATOR_LLM = "llm"
+GENERATOR_CLAUDE = "claude"
+GENERATORS = (GENERATOR_TEMPLATE, GENERATOR_CLAUDE)
+# "llm" was the original name for the Claude generator; keep accepting it.
+GENERATOR_ALIASES = {"llm": GENERATOR_CLAUDE}
 DEFAULT_LLM_MODEL = "claude-opus-5-5"
 DEFAULT_HISTORY_CAPACITY = 100
 
@@ -28,7 +31,8 @@ class Settings:
     @classmethod
     def from_env(cls) -> Settings:
         generator = os.getenv("RUNEROUTE_GENERATOR", GENERATOR_TEMPLATE).strip().lower()
-        if generator not in (GENERATOR_TEMPLATE, GENERATOR_LLM):
+        generator = GENERATOR_ALIASES.get(generator, generator)
+        if generator not in GENERATORS:
             logger.warning("Unknown RUNEROUTE_GENERATOR=%r; using %r", generator, GENERATOR_TEMPLATE)
             generator = GENERATOR_TEMPLATE
 

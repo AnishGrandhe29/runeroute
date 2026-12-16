@@ -10,7 +10,7 @@ import logging
 from fastapi import FastAPI
 
 from runeroute.api import create_app
-from runeroute.config import GENERATOR_LLM, Settings
+from runeroute.config import GENERATOR_CLAUDE, Settings
 from runeroute.generators import QuestGenerator, TemplateQuestGenerator
 from runeroute.store import QuestStore
 
@@ -20,17 +20,17 @@ logger = logging.getLogger("runeroute")
 
 def build_generator(settings: Settings) -> QuestGenerator:
     template = TemplateQuestGenerator()
-    if settings.generator != GENERATOR_LLM:
+    if settings.generator != GENERATOR_CLAUDE:
         return template
 
-    # Imported lazily so the `anthropic` package stays an optional dependency.
+    # Imported lazily so provider SDKs stay optional dependencies.
     try:
-        from runeroute.generators.llm import LLMQuestGenerator
+        from runeroute.generators.claude import ClaudeQuestGenerator
     except ImportError:
-        logger.warning("RUNEROUTE_GENERATOR=llm but 'anthropic' is not installed; using template generator")
+        logger.warning("RUNEROUTE_GENERATOR=claude but 'anthropic' is not installed; using template generator")
         return template
-    logger.info("Using LLM quest generator (model=%s) with template fallback", settings.llm_model)
-    return LLMQuestGenerator(model=settings.llm_model, fallback=template)
+    logger.info("Using Claude quest generator (model=%s) with template fallback", settings.llm_model)
+    return ClaudeQuestGenerator(model=settings.llm_model, fallback=template)
 
 
 def build_app(settings: Settings | None = None) -> FastAPI:
