@@ -20,7 +20,7 @@ class RequestInvalid(Exception):
     """One or more request fields failed validation (maps to HTTP 422)."""
 
     def __init__(self, fields: dict[str, str]) -> None:
-        super().__init__("; ".join(fields.values()))
+        super().__init__(" ".join(fields.values()))
         self.fields = fields
 
 
