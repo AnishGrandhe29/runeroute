@@ -13,8 +13,8 @@ class TestValidateTheme:
         "raw, fragment",
         [
             (None, "required"),
-            ("", "cannot be empty"),
-            ("   ", "cannot be empty"),
+            ("", "required"),
+            ("   ", "required"),
             ("space", "Unknown theme 'space'"),
             (42, "must be text"),
             (["forest"], "must be text"),

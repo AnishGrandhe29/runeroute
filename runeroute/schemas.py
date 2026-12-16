@@ -13,15 +13,18 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from runeroute.domain import Quest, Theme
-from runeroute.validation import QuestValidationError, validate_difficulty, validate_theme
+from runeroute.validation import REQUIRED, QuestValidationError, validate_difficulty, validate_theme
+
+INVALID_INPUT_PREFIX = "Invalid input."
 
 
 class RequestInvalid(Exception):
-    """One or more request fields failed validation (maps to HTTP 422)."""
+    """One or more request fields failed validation (maps to HTTP 400)."""
 
-    def __init__(self, fields: dict[str, str]) -> None:
-        super().__init__(" ".join(fields.values()))
+    def __init__(self, fields: dict[str, str], message: str | None = None) -> None:
         self.fields = fields
+        self.message = message or f"{INVALID_INPUT_PREFIX} " + " ".join(fields.values())
+        super().__init__(self.message)
 
 
 class QuestRequest(BaseModel):
@@ -30,19 +33,23 @@ class QuestRequest(BaseModel):
 
     def validated(self) -> tuple[Theme, int]:
         """Validate every field, reporting all problems at once rather than the first."""
-        errors: dict[str, str] = {}
+        errors: list[QuestValidationError] = []
         theme = difficulty = None
         try:
             theme = validate_theme(self.theme)
         except QuestValidationError as e:
-            errors[e.field] = e.message
+            errors.append(e)
         try:
             difficulty = validate_difficulty(self.difficulty)
         except QuestValidationError as e:
-            errors[e.field] = e.message
-        if errors:
-            raise RequestInvalid(errors)
-        return theme, difficulty  # type: ignore[return-value]
+            errors.append(e)
+        if not errors:
+            return theme, difficulty  # type: ignore[return-value]
+
+        fields = {e.field: e.message for e in errors}
+        if len(errors) == 2 and all(e.code == REQUIRED for e in errors):
+            raise RequestInvalid(fields, f"{INVALID_INPUT_PREFIX} Both theme and difficulty are required.")
+        raise RequestInvalid(fields)
 
 
 class DifficultyInfo(BaseModel):

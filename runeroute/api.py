@@ -21,7 +21,7 @@ from runeroute.store import DEFAULT_RECENT_LIMIT, QuestStore
 
 STATIC_DIR = Path(__file__).parent / "static"
 
-_ERRORS = {422: {"model": ErrorResponse, "description": "Invalid input"}}
+_ERRORS = {400: {"model": ErrorResponse, "description": "Invalid input"}}
 
 
 def create_app(generator: QuestGenerator, store: QuestStore) -> FastAPI:
