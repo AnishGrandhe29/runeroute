@@ -1,8 +1,8 @@
 """Runtime settings, read once from environment variables.
 
-Secrets (the Anthropic API key) are never stored here: the Anthropic SDK
-reads ``ANTHROPIC_API_KEY`` from the environment itself, so the key never
-passes through application code, logs or responses.
+Secrets (API keys) are never stored here: each provider SDK reads its own
+key (``ANTHROPIC_API_KEY``, ``GEMINI_API_KEY``) from the environment, so keys
+never pass through application code, logs or responses.
 """
 
 from __future__ import annotations
@@ -15,17 +15,21 @@ logger = logging.getLogger(__name__)
 
 GENERATOR_TEMPLATE = "template"
 GENERATOR_CLAUDE = "claude"
-GENERATORS = (GENERATOR_TEMPLATE, GENERATOR_CLAUDE)
+GENERATOR_GEMINI = "gemini"
+GENERATORS = (GENERATOR_TEMPLATE, GENERATOR_CLAUDE, GENERATOR_GEMINI)
 # "llm" was the original name for the Claude generator; keep accepting it.
 GENERATOR_ALIASES = {"llm": GENERATOR_CLAUDE}
-DEFAULT_LLM_MODEL = "claude-opus-5-5"
+DEFAULT_CLAUDE_MODEL = "claude-opus-5-5"
+# Google's alias for its current Flash model, so the default doesn't go stale.
+DEFAULT_GEMINI_MODEL = "gemini-flash-latest"
 DEFAULT_HISTORY_CAPACITY = 100
 
 
 @dataclass(frozen=True)
 class Settings:
     generator: str = GENERATOR_TEMPLATE
-    llm_model: str = DEFAULT_LLM_MODEL
+    claude_model: str = DEFAULT_CLAUDE_MODEL
+    gemini_model: str = DEFAULT_GEMINI_MODEL
     history_capacity: int = DEFAULT_HISTORY_CAPACITY
 
     @classmethod
@@ -38,9 +42,15 @@ class Settings:
 
         return cls(
             generator=generator,
-            llm_model=os.getenv("RUNEROUTE_LLM_MODEL", DEFAULT_LLM_MODEL).strip() or DEFAULT_LLM_MODEL,
+            # RUNEROUTE_LLM_MODEL is the original (Claude-only) name, still honoured.
+            claude_model=_str_env("RUNEROUTE_CLAUDE_MODEL", _str_env("RUNEROUTE_LLM_MODEL", DEFAULT_CLAUDE_MODEL)),
+            gemini_model=_str_env("RUNEROUTE_GEMINI_MODEL", DEFAULT_GEMINI_MODEL),
             history_capacity=_int_env("RUNEROUTE_HISTORY_CAPACITY", DEFAULT_HISTORY_CAPACITY, minimum=5),
         )
+
+
+def _str_env(name: str, default: str) -> str:
+    return (os.getenv(name) or "").strip() or default
 
 
 def _int_env(name: str, default: int, minimum: int) -> int:
