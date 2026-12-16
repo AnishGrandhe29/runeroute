@@ -9,7 +9,7 @@ It's built for narrative designers and game masters who need many varied quests 
   - `gemini` / `openai` / `claude` (optional): an LLM writes the quest through structured outputs and falls back to `template` on any failure
 - **Strict, friendly validation** with one consistent error format
 - **Web UI** at `/` and interactive API docs at `/docs`
-- **192 automated tests, 99% line coverage**
+- **206 automated tests, 99% line coverage**
 
 ---
 
@@ -272,6 +272,7 @@ Each theme has 6 options per pool and 7 complications. That gives 6⁴ × 36 tit
 | `tests/test_claude_generator.py` | Prompt contents and required phrasing; fallback on connection/429/5xx/credential errors, refusal, truncation, empty output |
 | `tests/test_gemini_generator.py` | JSON-schema request, raw-JSON parsing; fallback on 429/503/network errors, blocked prompts, safety stops, truncation, bad JSON, missing key |
 | `tests/test_openai_generator.py` | Structured-output request; fallback on connection/429/404/500 errors, incomplete responses, refusals, blank fields, missing key |
+| `tests/test_llm_prompt.py` | Prompt contents (theme tone, tier, quest type, required phrases and their reason), recent-title avoidance, schema field descriptions, quest-type variety with no back-to-back repeats |
 | `tests/test_main.py` / `test_dotenv.py` | Settings parsing, generator wiring, `.env` loading and precedence |
 
 The provider tests use fake clients, so no network, key or cost is needed.
