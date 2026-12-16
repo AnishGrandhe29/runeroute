@@ -2,9 +2,202 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>RuneRoute</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RuneRoute Quest Builder</title>
+  <style>
+    :root {
+      --bg: #f6f3ee; --surface: #ffffff; --text: #1f1b16; --muted: #6b6359;
+      --border: #e2dbd0; --accent: #7a4fd6; --accent-text: #ffffff;
+      --error-bg: #fdecec; --error-text: #9b1c1c; --chip: #efe9ff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #15131a; --surface: #1f1c26; --text: #ece8f2; --muted: #a39cb0;
+        --border: #34303f; --accent: #a585f5; --accent-text: #15131a;
+        --error-bg: #3a1d22; --error-text: #ffb4b4; --chip: #2d2640;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text);
+           font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+    h1 { margin: 0 0 4px; font-size: 1.8rem; }
+    .lede { margin: 0 0 24px; color: var(--muted); }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+    label, legend { font-weight: 600; display: block; margin-bottom: 6px; }
+    select { width: 100%; padding: 10px; font: inherit; border-radius: 8px; border: 1px solid var(--border);
+             background: var(--surface); color: var(--text); }
+    fieldset { border: 0; padding: 0; margin: 16px 0 0; }
+    .tiers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .tiers input { position: absolute; opacity: 0; pointer-events: none; }
+    .tiers label { margin: 0; text-align: center; padding: 8px 4px; border: 1px solid var(--border); border-radius: 8px;
+                   cursor: pointer; font-weight: 500; font-size: .85rem; }
+    .tiers label b { display: block; font-size: 1.1rem; }
+    .tiers input:checked + label { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    .tiers input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+    button { margin-top: 18px; width: 100%; padding: 12px; font: inherit; font-weight: 600; border: 0; border-radius: 8px;
+             background: var(--accent); color: var(--accent-text); cursor: pointer; }
+    button:disabled { opacity: .6; cursor: progress; }
+    .error { background: var(--error-bg); color: var(--error-text); border-radius: 8px; padding: 10px 12px; margin-top: 14px; }
+    .error ul { margin: 4px 0 0; padding-left: 20px; }
+    .quest h2 { margin: 0 0 6px; }
+    .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .chip { background: var(--chip); border-radius: 999px; padding: 2px 10px; font-size: .8rem; }
+    .quest h3 { font-size: 1rem; margin: 16px 0 4px; }
+    .quest ol { margin: 0; padding-left: 22px; }
+    .recent h2 { font-size: 1.1rem; margin: 0 0 8px; }
+    .recent ul { list-style: none; margin: 0; padding: 0; }
+    .recent li { padding: 8px 0; border-top: 1px solid var(--border); cursor: pointer; }
+    .recent li:first-child { border-top: 0; }
+    .recent small { color: var(--muted); }
+    .empty { color: var(--muted); margin: 0; }
+    [hidden] { display: none !important; }
+  </style>
 </head>
 <body>
-  <p>RuneRoute API is running. See <a href="/docs">/docs</a>.</p>
+<main>
+  <h1>RuneRoute Quest Builder</h1>
+  <p class="lede">Pick a setting and a challenge tier to generate a fresh, ready-to-run quest.</p>
+
+  <form id="form" class="card" novalidate>
+    <label for="theme">Theme</label>
+    <select id="theme" name="theme">
+      <option value="">Choose a theme…</option>
+    </select>
+
+    <fieldset>
+      <legend>Difficulty</legend>
+      <div class="tiers" id="tiers"></div>
+    </fieldset>
+
+    <button type="submit" id="submit">Generate quest</button>
+    <div class="error" id="error" role="alert" hidden></div>
+  </form>
+
+  <article class="card quest" id="quest" hidden aria-live="polite"></article>
+
+  <section class="card recent">
+    <h2>Last 5 quests</h2>
+    <ul id="recent"></ul>
+    <p class="empty" id="recent-empty">No quests yet. Generate one above.</p>
+  </section>
+</main>
+
+<script>
+  // All server data is rendered with textContent / DOM nodes, never innerHTML,
+  // so quest text can't inject markup.
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, text, cls) => {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  };
+  const FALLBACK_OPTIONS = {
+    themes: ["forest", "haunted", "desert", "coastal", "frozen"],
+    difficulties: [1, 2, 3, 4, 5].map((level) => ({ level, label: "Tier " + level })),
+  };
+
+  function renderOptions({ themes, difficulties }) {
+    for (const theme of themes) {
+      const option = el("option", theme[0].toUpperCase() + theme.slice(1));
+      option.value = theme;
+      $("theme").append(option);
+    }
+    for (const tier of difficulties) {
+      const input = Object.assign(document.createElement("input"),
+        { type: "radio", name: "difficulty", id: "d" + tier.level, value: tier.level });
+      const label = el("label");
+      label.htmlFor = input.id;
+      label.append(el("b", String(tier.level)), document.createTextNode(tier.label));
+      $("tiers").append(input, label);
+    }
+  }
+
+  function showError(error) {
+    const box = $("error");
+    box.replaceChildren();
+    const messages = Object.values(error.fields || {});
+    if (messages.length > 1) {
+      box.append(el("strong", "Please fix the following:"));
+      const list = el("ul");
+      messages.forEach((m) => list.append(el("li", m)));
+      box.append(list);
+    } else {
+      box.textContent = messages[0] || error.message || "Something went wrong.";
+    }
+    box.hidden = false;
+  }
+
+  function renderQuest(quest) {
+    const card = $("quest");
+    card.replaceChildren(el("h2", quest.title));
+    const meta = el("div", undefined, "meta");
+    [quest.theme, `Tier ${quest.difficulty} · ${quest.difficulty_label}`,
+     `Party level ${quest.recommended_party_level}`, quest.estimated_duration,
+     quest.source === "llm" ? "Written by Claude" : "Procedural"]
+      .forEach((t) => meta.append(el("span", t, "chip")));
+    const objectives = el("ol");
+    quest.objectives.forEach((o) => objectives.append(el("li", o)));
+    card.append(meta, el("p", quest.description), el("h3", "Objectives"), objectives,
+                el("h3", "Reward"), el("p", quest.reward));
+    card.hidden = false;
+  }
+
+  async function loadRecent() {
+    try {
+      const res = await fetch("/api/quests/recent");
+      const { quests } = await res.json();
+      const list = $("recent");
+      list.replaceChildren();
+      for (const quest of quests) {
+        const item = el("li");
+        item.tabIndex = 0;
+        item.append(el("div", quest.title),
+          el("small", `${quest.theme} · tier ${quest.difficulty} · ${new Date(quest.created_at).toLocaleTimeString()}`));
+        const open = () => { renderQuest(quest); $("quest").scrollIntoView({ behavior: "smooth" }); };
+        item.addEventListener("click", open);
+        item.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
+        list.append(item);
+      }
+      $("recent-empty").hidden = quests.length > 0;
+    } catch { /* history is non-essential; leave it as is */ }
+  }
+
+  $("form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    $("error").hidden = true;
+    const checked = document.querySelector('input[name="difficulty"]:checked');
+    // Send whatever the user picked (even nothing) and let the API explain problems,
+    // so the UI and API share one source of truth for validation.
+    const body = { theme: $("theme").value, difficulty: checked ? Number(checked.value) : null };
+
+    const button = $("submit");
+    button.disabled = true;
+    button.textContent = "Generating…";
+    try {
+      const res = await fetch("/api/quests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) return showError(data.error || {});
+      renderQuest(data);
+      loadRecent();
+    } catch {
+      showError({ message: "Could not reach the server. Is it running?" });
+    } finally {
+      button.disabled = false;
+      button.textContent = "Generate quest";
+    }
+  });
+
+  fetch("/api/options")
+    .then((r) => r.json())
+    .catch(() => FALLBACK_OPTIONS)
+    .then(renderOptions);
+  loadRecent();
+</script>
 </body>
 </html>
