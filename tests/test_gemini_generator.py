@@ -4,6 +4,7 @@ import random
 from types import SimpleNamespace
 
 import httpx
+import httpx2
 import pytest
 from google.genai import errors as genai_errors
 from google.genai import types
@@ -62,6 +63,7 @@ def test_uses_model_output_and_requests_json_schema():
     assert call["model"] == "test-model"
     assert call["config"].response_mime_type == "application/json"
     assert call["config"].response_schema is QuestDraft
+    assert call["config"].automatic_function_calling.disable is True
     assert "forest" in call["contents"] and "'level 2 challenges'" in call["contents"]
 
 
@@ -85,6 +87,8 @@ _request = httpx.Request("POST", "https://generativelanguage.googleapis.com")
         genai_errors.ClientError(429, {"error": {"message": "quota exceeded", "status": "RESOURCE_EXHAUSTED"}}),
         genai_errors.ServerError(503, {"error": {"message": "overloaded", "status": "UNAVAILABLE"}}),
         httpx.ConnectError("offline", request=_request),
+        httpx2.ConnectError("offline"),  # the SDK may use the httpx2 fork
+        httpx2.ReadTimeout("slow"),
     ],
 )
 def test_falls_back_to_template_on_api_errors(error):
