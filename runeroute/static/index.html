@@ -146,8 +146,8 @@
 
   async function loadRecent() {
     try {
-      const res = await fetch("/api/quests/recent");
-      const { quests } = await res.json();
+      const res = await fetch("/last-quests");
+      const quests = await res.json();
       const list = $("recent");
       list.replaceChildren();
       for (const quest of quests) {
@@ -176,7 +176,7 @@
     button.disabled = true;
     button.textContent = "Generating…";
     try {
-      const res = await fetch("/api/quests", {
+      const res = await fetch("/generate-quest", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -193,7 +193,7 @@
     }
   });
 
-  fetch("/api/options")
+  fetch("/options")
     .then((r) => r.json())
     .catch(() => FALLBACK_OPTIONS)
     .then(renderOptions);

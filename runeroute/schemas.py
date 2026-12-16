@@ -12,7 +12,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from runeroute.domain import Quest, Theme
+from runeroute.domain import Theme
 from runeroute.validation import REQUIRED, QuestValidationError, validate_difficulty, validate_theme
 
 INVALID_INPUT_PREFIX = "Invalid input."
@@ -61,11 +61,6 @@ class DifficultyInfo(BaseModel):
 class OptionsResponse(BaseModel):
     themes: list[str]
     difficulties: list[DifficultyInfo]
-
-
-class RecentQuestsResponse(BaseModel):
-    count: int
-    quests: list[Quest]
 
 
 class ErrorBody(BaseModel):

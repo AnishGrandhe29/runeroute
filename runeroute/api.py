@@ -9,14 +9,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import FastAPI, Query, Request, status
+from fastapi import FastAPI, Query, Request
 from fastapi.responses import FileResponse
 
 from runeroute import __version__
 from runeroute.domain import DIFFICULTY_TIERS, Quest, Theme
 from runeroute.errors import register_error_handlers
 from runeroute.generators import QuestGenerator
-from runeroute.schemas import DifficultyInfo, ErrorResponse, OptionsResponse, QuestRequest, RecentQuestsResponse
+from runeroute.schemas import DifficultyInfo, ErrorResponse, OptionsResponse, QuestRequest
 from runeroute.store import DEFAULT_RECENT_LIMIT, QuestStore
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -38,11 +38,11 @@ def create_app(generator: QuestGenerator, store: QuestStore) -> FastAPI:
     def index() -> FileResponse:
         return FileResponse(STATIC_DIR / "index.html")
 
-    @app.get("/api/health", tags=["meta"])
+    @app.get("/health", tags=["meta"])
     def health(request: Request) -> dict[str, str]:
         return {"status": "ok", "generator": getattr(request.app.state.generator, "source", "unknown")}
 
-    @app.get("/api/options", response_model=OptionsResponse, tags=["quests"])
+    @app.get("/options", response_model=OptionsResponse, tags=["quests"])
     def options() -> OptionsResponse:
         """The valid themes and difficulty tiers, e.g. to populate a form."""
         return OptionsResponse(
@@ -55,21 +55,22 @@ def create_app(generator: QuestGenerator, store: QuestStore) -> FastAPI:
 
     # Sync handlers on purpose: FastAPI runs them in a worker thread, so a
     # blocking LLM call does not stall the event loop.
-    @app.post("/api/quests", response_model=Quest, status_code=status.HTTP_201_CREATED, responses=_ERRORS, tags=["quests"])
-    def create_quest(payload: QuestRequest, request: Request) -> Quest:
+    # 200 rather than 201: this is an RPC-style "generate" action (the path the
+    # brief specifies), not a REST resource with its own URL to point to.
+    @app.post("/generate-quest", response_model=Quest, responses=_ERRORS, tags=["quests"])
+    def generate_quest(payload: QuestRequest, request: Request) -> Quest:
         """Generate a new quest and add it to the recent-quests history."""
         theme, difficulty = payload.validated()
         quest = request.app.state.generator.generate(theme, difficulty)
         request.app.state.store.add(quest)
         return quest
 
-    @app.get("/api/quests/recent", response_model=RecentQuestsResponse, responses=_ERRORS, tags=["quests"])
-    def recent_quests(
+    @app.get("/last-quests", response_model=list[Quest], responses=_ERRORS, tags=["quests"])
+    def last_quests(
         request: Request,
         limit: int = Query(DEFAULT_RECENT_LIMIT, ge=1, le=DEFAULT_RECENT_LIMIT),
-    ) -> RecentQuestsResponse:
-        """The most recently generated quests (newest first, up to 5)."""
-        quests = request.app.state.store.recent(limit)
-        return RecentQuestsResponse(count=len(quests), quests=quests)
+    ) -> list[Quest]:
+        """The most recently generated quests as a list, newest first (up to 5)."""
+        return request.app.state.store.recent(limit)
 
     return app
