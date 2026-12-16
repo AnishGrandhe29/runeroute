@@ -26,10 +26,22 @@ from runeroute.generators.llm_base import (
 
 _OK_FINISH_REASONS = {None, types.FinishReason.STOP, types.FinishReason.FINISH_REASON_UNSPECIFIED}
 
+# Unlike the Anthropic and OpenAI SDKs, google-genai doesn't wrap network
+# failures in its own exception type, and depending on what is installed it
+# sends requests through httpx or its fork httpx2, whose exception classes are
+# distinct. Catch both so a dropped connection falls back instead of a 500.
+_TRANSPORT_ERRORS: tuple[type[Exception], ...] = (httpx.TransportError,)
+try:
+    import httpx2
+
+    _TRANSPORT_ERRORS += (httpx2.TransportError,)
+except ImportError:  # pragma: no cover - httpx2 is optional
+    pass
+
 
 class GeminiQuestGenerator(BaseLLMQuestGenerator):
     source = "gemini"
-    recoverable_errors = (genai_errors.APIError, httpx.TransportError)
+    recoverable_errors = (genai_errors.APIError, *_TRANSPORT_ERRORS)
 
     def __init__(self, model: str, fallback: QuestGenerator, client: Any = None, timeout_seconds: float = 30.0, **kwargs: Any) -> None:
         super().__init__(model, fallback, **kwargs)
@@ -55,6 +67,8 @@ class GeminiQuestGenerator(BaseLLMQuestGenerator):
                 system_instruction=SYSTEM_PROMPT,
                 response_mime_type="application/json",
                 response_schema=QuestDraft,
+                # We pass no tools, so skip the SDK's function-calling loop.
+                automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
             ),
         )
 
@@ -78,6 +92,6 @@ class GeminiQuestGenerator(BaseLLMQuestGenerator):
     def _describe_error(self, error: Exception) -> str:
         if isinstance(error, genai_errors.APIError):
             return f"API returned HTTP {error.code}"
-        if isinstance(error, httpx.TransportError):
+        if isinstance(error, _TRANSPORT_ERRORS):
             return "could not reach the Gemini API"
         return super()._describe_error(error)
